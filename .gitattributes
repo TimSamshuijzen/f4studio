@@ -1,0 +1,6 @@
+# The scripts run in Linux (WSL): the same line ends on every computer
+* text=auto eol=lf
+# Git must not change a byte of the compiler and of the source of the firmware
+src/compiler/** -text
+src/firmware/** -text
+*.bin binary
