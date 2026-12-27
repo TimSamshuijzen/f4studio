@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Tim Samshuijzen
+//
+// simulator.js - the keys of the simulator, the editor, and programs that go wrong.
+//
+//   node simulator.js
+'use strict';
+const { ok, test } = require('./browser.js');
+
+test(80, {}, async (c) => {
+  console.log(`       running after ${await c.running()} ms`);
+  await c.sleep(200);
+  await c.shot('start.png');
+  await c.eval("load(EXAMPLES[1].code, 'AI')");
+  await c.until("$('status').textContent === 'Running'");
+  await c.sleep(200);
+  const k = await c.eval(
+    "[...document.querySelectorAll('.ruler')].map(r=>{const b=r.getBoundingClientRect(), k=r.parentNode.getBoundingClientRect();return {x:k.x+k.width/2,y:b.y,h:b.height}})",
+  );
+  const at = (i, mm) => [k[i].x, k[i].y + (k[i].h * (mm - 0.5)) / 3];
+  await c.mouse('mousePressed', ...at(3, 2));
+  await c.sleep(150);
+  ok(
+    'press shows the depth',
+    /^2\.0 mm$/.test(await c.eval("document.querySelectorAll('.depth')[3].textContent")),
+    await c.eval("document.querySelectorAll('.depth')[3].textContent"),
+  );
+  await c.shot('press.png');
+  await c.mouse('mouseMoved', ...at(3, 3.3));
+  await c.sleep(100);
+  ok('deeper', (await c.eval('target[3]')).toFixed(1) === '3.3', await c.eval('target'));
+  await c.mouse('mouseReleased', ...at(3, 3.3));
+  await c.sleep(150);
+  ok('Enter sent', JSON.stringify(await c.sent()) === '["Enter"]', await c.sent());
+  await c.mouse('mousePressed', ...at(1, 2));
+  await c.mouse('mouseReleased', ...at(1, 2));
+  await c.sleep(300);
+  ok('a very short click', (await c.sent())[0] === 'Shift+Tab', await c.sent());
+  for (const [key, vk] of [
+    ['q', 81],
+    ['a', 65],
+  ]) {
+    await c.key('keyDown', key, 'Key' + key.toUpperCase(), vk);
+    await c.sleep(100);
+    await c.key('keyUp', key, 'Key' + key.toUpperCase(), vk);
+    await c.sleep(120);
+  }
+  ok('Q and A', (await c.sent()).slice(0, 2).join() === 'Win+H,Esc', await c.sent());
+  // examples
+
+  await c.eval("document.querySelectorAll('#examples button')[2].click()");
+  const ms = await c.until("$('status').textContent === 'Running'");
+  console.log(`       the example runs after ${ms} ms`);
+  await c.sleep(100);
+  await c.eval("$('clear').click()");
+  await c.mouse('mousePressed', ...at(0, 3.5));
+  await c.sleep(400);
+  await c.mouse('mouseReleased', ...at(0, 3.5));
+  await c.sleep(150);
+  ok('typed', (await c.text('typed')) === 'Explain this code in simple words. \n', await c.text('typed'));
+  await c.shot('prompts.png');
+  await c.eval("$('clear').click(); load(EXAMPLES[6].code,'Mouse')");
+  await c.until("$('status').textContent === 'Running'");
+  await c.sleep(100);
+  await c.mouse('mousePressed', ...at(3, 3));
+  await c.sleep(500);
+  await c.mouse('mouseReleased', ...at(3, 3));
+  await c.sleep(150);
+  ok('mouse moves right', /^Mouse → \d+$/.test((await c.sent())[0]) && (await c.eval('pointer.x')) > 100, await c.sent());
+  await c.shot('mouse.png');
+  await c.eval("load(EXAMPLES[5].code,'Scroll')");
+  await c.until("$('status').textContent === 'Running'");
+  await c.sleep(100);
+  await c.mouse('mousePressed', ...at(1, 3));
+  await c.sleep(500);
+  await c.mouse('mouseReleased', ...at(1, 3));
+  await c.sleep(120);
+  await c.mouse('mousePressed', ...at(2, 3.5));
+  await c.sleep(500);
+  await c.mouse('mouseReleased', ...at(2, 3.5));
+  await c.sleep(200);
+  ok(
+    'scroll and volume',
+    (await c.sent()).some((x) => /^Volume down×[5-9]|^Volume down×\d\d/.test(x)) && (await c.sent()).some((x) => x.startsWith('Scroll ↓')),
+    await c.sent(),
+  );
+  // typing code, with errors
+  await c.eval(
+    "$('source').focus(); $('source').setSelectionRange(0, code.length); document.execCommand('insertText', false, '#include \"f4.h\"\\n\\nvoid loop(void) {')",
+  );
+  const chars = async (t) => {
+    for (const x of t)
+      await c.key('keyDown', x === '\n' ? 'Enter' : x, '', x === '\n' ? 13 : 0, 0, x === '\n' ? '\r' : x),
+        await c.key('keyUp', x === '\n' ? 'Enter' : x, '', x === '\n' ? 13 : 0);
+  };
+  await chars('\nif (f4_pushed(FRONT_LEFT, 1)) {\nf4_type("Hi!")\n}\n}');
+  ok(
+    'indent',
+    (await c.eval('code')) === '#include "f4.h"\n\nvoid loop(void) {\n  if (f4_pushed(FRONT_LEFT, 1)) {\n    f4_type("Hi!")\n  }\n}',
+    await c.eval('code'),
+  );
+  ok('letters in the editor press no key', (await c.eval('target.join()')) === '0,0,0,0', 0);
+  await c.key('keyDown', 'Enter', 'Enter', 13, 2);
+  await c.until("$('status').classList.contains('bad')");
+  await c.sleep(50);
+  await c.shot('error.png');
+  ok('error', (await c.text('status')) === '1 error' && /^Line 5: expected ';' after expression$/.test(await c.text('output')), [
+    await c.text('status'),
+    await c.text('output'),
+  ]);
+  await c.eval("document.querySelector('#output button').click()");
+  await chars(';');
+  ok('go to the error and fix it', (await c.eval('code')).includes('f4_type("Hi!");'), await c.eval('code'));
+  await c.eval("$('clear').click()");
+  await c.click('#run');
+  await c.until("$('status').textContent === 'Running'");
+  await c.sleep(100);
+  await c.mouse('mousePressed', ...at(2, 2));
+  await c.sleep(150);
+  await c.mouse('mouseReleased', ...at(2, 2));
+  await c.sleep(120);
+  ok('own program', (await c.text('typed')) === 'Hi!', await c.text('typed'));
+  // own code comes back
+  const own = await c.eval('code');
+  await c.eval('load(EXAMPLES[3].code, EXAMPLES[3].name)');
+  await c.until("$('status').textContent === 'Running'");
+  ok('offer to bring it back', (await c.text('output')) === 'Loaded: Deep Enter. Bring back my code', await c.text('output'));
+  await c.eval("document.querySelector('#output button').click()");
+  ok('it is back', (await c.eval('code')) === own, 0);
+  await c.eval("load(EXAMPLES[3].code, 'a'); load(EXAMPLES[4].code, 'b')");
+  await c.until("$('status').textContent === 'Running'");
+  await c.eval("document.querySelector('#output button').click()");
+  ok('also after two examples', (await c.eval('code')) === own, 0);
+  // programs that go wrong
+  await c.eval(`load('#include "f4.h"\\nvoid loop(void) { if (f4_ms() > 200) while (true) f4_ms(); }', 'x')`);
+  await c.until("$('status').textContent === 'Running'");
+  const t = await c.until("$('status').textContent === 'Stopped'", 6000);
+  ok('a hanging program stops after ' + t, /hangs/.test(await c.text('output')), await c.text('output'));
+  await c.mouse('mousePressed', ...at(0, 3));
+  await c.sleep(120);
+  ok('the keys still move', /3\.0/.test(await c.eval("document.querySelector('.depth').textContent")), 0);
+  await c.mouse('mouseReleased', ...at(0, 3));
+  await c.eval(`load('#include "f4.h"\\nvolatile int zero;\\nvoid loop(void) { f4_print("%d", f4_ms() / zero); }', 'x')`);
+  await c.until("$('status').textContent === 'Stopped'", 6000);
+  ok('a division by zero', (await c.text('output')).endsWith('The program stopped: divide by zero.'), await c.text('output'));
+  await c.eval(`load('#include "f4.h"\\nvoid loop(void) { f4_print("line %u", f4_ms()); }', 'x')`);
+  await c.until("$('status').textContent === 'Running'");
+  await c.sleep(1500);
+  ok('many lines', (await c.eval("$('output').childElementCount")) === 300, await c.eval("$('output').childElementCount"));
+  await c.eval(`load('#include "f4.h"\\n', 'x')`);
+  await c.until("$('status').classList.contains('bad')");
+  ok('a program without loop()', (await c.text('output')).includes('main.c has no function loop()'), await c.text('output'));
+  await c.eval(`load('#include "f4.h"\\nvoid help(void);\\nvoid loop(void) { int q; help(); }', 'x')`);
+  await c.until("$('output').textContent.includes('help()')"); // the status is still that of the program before
+  ok(
+    'a warning and an error',
+    /warning: Line 3: unused variable 'q' \| error: There is no function help\(\)\.$/.test(
+      await c.eval("[...$('output').children].map(x=>x.className+': '+x.textContent).join(' | ')"),
+    ),
+    await c.text('output'),
+  );
+  // kept: the best score and the code
+  await c.eval(
+    `load('#include "f4.h"\\nvoid setup(void) { f4_print("kept %d", f4_load(3)); f4_save(3, f4_load(3) + 5); }\\nvoid loop(void) { }', 'x')`,
+  );
+  await c.until("$('status').textContent === 'Running'");
+  await c.sleep(100);
+  await c.eval('run()');
+  await c.until("$('status').textContent === 'Running'");
+  await c.sleep(100);
+  ok('numbers stay', (await c.text('output')) === 'kept 5', await c.text('output'));
+  await c.click('#tab-api');
+  await c.sleep(100);
+  await c.shot('api.png');
+  ok('f4.h is read only', await c.eval("$('source').readOnly && $('source').value.startsWith('// f4.h')"), 0);
+});

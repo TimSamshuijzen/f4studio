@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Tim Samshuijzen
+//
+// buttons.js - every button in every state, at eight sizes of the window: does one move, or change its size?
+//
+//   node buttons.js
+'use strict';
+const { ok, test } = require('./browser.js');
+
+const HID =
+  "Object.defineProperty(navigator, 'hid', { value: { addEventListener() {}, async getDevices() { return []; }, async requestDevice() { return []; } } })";
+test(70, { setup: HID }, async (c) => {
+  await c.running();
+  const states = {
+    'at the start': '',
+    running: "setStatus('Running','on')",
+    stopped: "$('stop').onclick()",
+    loading: "setStatus('Loading the compiler…','busy')",
+    'long status': "setStatus('12 errors, and a long text that does not fit in there at all, not on a phone and not on a desk','bad')",
+    connected: "f4={};f4State=0;f4Keeps=false;showF4('Connected','on')",
+    'runs on F4': "f4={};f4State=RUNNING;showF4('Running','on')",
+    'can remove': "f4={};f4State=0;f4Keeps=true;showF4('Connected','on')",
+    busy: "showF4('Compiling…','busy')",
+    'long F4 status': "showF4('Not connected, with a very long text in this place that cannot fit','bad')",
+    'not connected': "f4=null;f4State=0;f4Keeps=false;showF4('Not connected')",
+    'another example': "load(EXAMPLES[7].code, 'x');cards[7].blur()",
+    'own code': "code='x';paint();print('Line 1: wrong','error')",
+    'many keys sent':
+      "for(let i=0;i<30;i++){const li=document.createElement('li');li.textContent='Ctrl+Shift+Alt+Page down '+i;$('sent').append(li)}",
+  };
+
+  for (const [w, h, m] of [
+    [1920, 1080],
+    [1440, 900],
+    [1366, 768],
+    [1024, 640],
+    [900, 700],
+    [821, 700],
+    [390, 844, true],
+    [360, 640, true],
+  ]) {
+    await c.size(w, h, !!m, m ? 2 : 1);
+    await c.sleep(120);
+    let first;
+    const names = [];
+    for (const [name, code] of Object.entries(states)) {
+      if (code) await c.eval(code + ';1');
+      await c.sleep(30);
+      const now = await c.eval(
+        "JSON.stringify([...document.querySelectorAll('.bar button:not(#firmware *), #f4-firmware, #run, #stop, #status, #f4-status, .tabs button, .f4, #boards, #clear, .card, nav > *, #output-copy')].map(b=>{const r=b.getBoundingClientRect();return [b.id||b.className.baseVal,Math.round(r.x*4)/4,Math.round((r.y+scrollY)*4)/4,Math.round(r.width*4)/4,Math.round(r.height*4)/4]}))",
+      );
+      first ??= now;
+      if (now !== first) {
+        names.push(
+          name +
+            ' ' +
+            JSON.parse(now)
+              .filter((x, i) => x + '' !== JSON.parse(first)[i] + '')
+              .join(' / '),
+        );
+      }
+    }
+    const fit = await c.eval(
+      "({wide:document.documentElement.scrollWidth-innerWidth, cut:[...document.querySelectorAll('.bar .button, .small')].filter(b=>b.scrollWidth>b.clientWidth&&b.offsetWidth).map(b=>b.id), right:[...document.querySelectorAll('.bar .button:not(#firmware *)')].map(b=>Math.round(b.getBoundingClientRect().right)).reduce((a,b)=>Math.max(a,b))})",
+    );
+    ok(`${w} x ${h}: nothing moves`, !names.length, names);
+    ok(`${w} x ${h}: everything fits`, fit.wide <= 0 && !fit.cut.length && fit.right <= w - 8, fit);
+    await c.shot(`${w}.png`);
+  }
+});

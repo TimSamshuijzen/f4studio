@@ -23,7 +23,8 @@ The compiler is LLVM 23.1.5 (Clang, `ld.lld` and `wasm-ld`) as one WebAssembly p
 | `build_firmware.js` | Builds the firmware in Node, with the compiler and the worker of the page: `f4.bin` and `f4.elf`. |
 | `test_examples.js` | Compiles the examples of the page, for the simulator and for the F4, and tries most of them in the simulator. |
 | `test_loader.js` | Runs the program loader in an emulator, without the F4. |
-| `page.js` | For these tests and `build_firmware.js`: takes the text blocks and the compiler worker out of the page. |
+| `page-tests/` | Tests the page itself in Chrome: see [Test the page](#test-the-page). |
+| `page.js` | For `test_examples.js`, `test_loader.js` and `build_firmware.js`: takes the text blocks and the compiler worker out of the page. |
 
 ## The page
 
@@ -38,6 +39,34 @@ The compiler is LLVM 23.1.5 (Clang, `ld.lld` and `wasm-ld`) as one WebAssembly p
 Each example also has a picture in the gallery: the icons and the lights of its keys. That is `LOOKS` in the script of the page, by the name of the example.
 
 Test the examples with `node test_examples.js`.
+
+### Test the page
+
+The tests in `page-tests/` open the page in a Chrome without a window, click and type as a user does, and check what happens. They need Node 22 and Chrome. Nothing goes to a real F4.
+
+```bash
+node page-tests/all.js
+```
+
+This runs all tests, two at a time, and takes about four minutes. You can also run one: `node page-tests/f4.js run`.
+
+| Test | What it checks |
+|---|---|
+| `simulator.js` | The keys of the simulator, the editor, and programs that go wrong. |
+| `start.js` | What the page starts with, and what it stores in the browser. |
+| `vibe.js` | The gallery, About, VIBE, a file that you drop on the page, and Copy in Output. |
+| `vibe_answers.js` | Four programs that an AI wrote with the prompt of VIBE (`answers/`). |
+| `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `enter`: the Enter key of the F4 must not press a button of the page again. |
+| `unplug.js` | The F4 is unplugged between a question of the page and the answer. |
+| `firmware.js install`, `wrong`, `again`, `look` | The Firmware window, with a made-up bootloader that is as strict as the real one. |
+| `buttons.js` | No button moves or changes its size, in 14 states and at 8 sizes of the window. |
+| `look.js desk`, `phone`, `broken`, `nohid` | Everything fits, a phone with two fingers, no compiler, and a browser without WebHID. |
+| `flood.js` | How busy the page is when a program prints 1000 lines a second. |
+| `live.js https://f4stud.io` | The page online is the same as `src/`, and works. Not part of `all.js`. |
+
+- The four parts of `f4.js` need QEMU and the loader of [Test the loader without the F4](#test-the-loader-without-the-f4). They look for QEMU in `~/.cache/f4studio/qemu/qemu.sh`, in WSL. For another place, set `QEMU`, for example to `qemu-system-arm`.
+- The pictures that the tests make are in the folder `f4studio-tests` in the temporary folder of the computer.
+- To test another version of the page, set `INDEX` to that `index.html`.
 
 ## Programs on the F4
 

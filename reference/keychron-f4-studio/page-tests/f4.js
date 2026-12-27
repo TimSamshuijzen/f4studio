@@ -1,0 +1,394 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Tim Samshuijzen
+//
+// f4.js - the page with an F4: the real program loader runs in an emulator, and a made-up WebHID connects the page to it.
+//
+//   node f4.js run|wrong|keep|enter
+//
+// It needs QEMU and the loader with loader/test_main.c (see the README).
+'use strict';
+const { spawn } = require('child_process');
+const fs = require('fs');
+const { ok, sleep, test } = require('./browser.js');
+
+const part = process.argv[2];
+const CACHE = '~/.cache/f4studio'; // on Windows, this is in WSL
+const EMULATOR = `${process.env.QEMU ?? `${CACHE}/qemu/qemu.sh`} -M netduinoplus2 -nographic -monitor none -serial none -semihosting-config enable=on,target=native -kernel ${CACHE}/firmware-test/f4.elf`;
+const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = ${part === 'keep'};`;
+
+(async () => {
+  // ---- The emulator ----
+  const [command, ...before] = process.platform === 'win32' ? ['wsl.exe', '-d', 'Ubuntu', '--', 'bash'] : ['bash'];
+  const q = spawn(command, [...before, '-c', EMULATOR]);
+  process.on('exit', () => q.kill());
+  let c;
+  let downNow = false; // `enter`: the Enter key of the F4 also types in the browser, as the real one does
+  const typeIt = async (x) => {
+    if (part !== 'enter' || !c) return;
+    const m = /^keys (\w\w)(\w\w)/.exec(x);
+    if (!m) return;
+    const down = m[2] === '28';
+    if (down === downNow) return;
+    downNow = down;
+    const code = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+    await c.send('Input.dispatchKeyEvent', down ? { type: 'keyDown', text: '\r', ...code } : { type: 'keyUp', ...code });
+  };
+  let rest = '',
+    lines = [],
+    finished,
+    log = [],
+    wrong = [];
+  const first = new Promise((r) => {
+    finished = r;
+  });
+  const take = (d) => {
+    const l = (rest + d).split('\n');
+    rest = l.pop();
+    for (const x of l)
+      if (x === 'done' || x === 'ready') {
+        const f = finished,
+          got = lines;
+        lines = [];
+        f?.(got);
+      } else {
+        lines.push(x);
+        typeIt(x);
+        if (/^BAD/.test(x)) wrong.push(x);
+        if (!/^answer/.test(x)) log.push(x);
+      }
+  };
+  q.stdout.on('data', take);
+  q.stderr.on('data', take);
+  let started = false;
+  const noEmulator = () => {
+    if (started) return;
+    console.log(`FAILED: the emulator does not start. ${lines.join(' ')} ${rest}`);
+    process.exit(1);
+  };
+  q.on('error', noEmulator);
+  q.on('close', noEmulator);
+  setTimeout(noEmulator, 20000);
+  await first;
+  started = true;
+  let turn = Promise.resolve();
+  const tell = (name, bytes = []) =>
+    (turn = turn.then(
+      () =>
+        new Promise((r) => {
+          if (q.stdin.writableEnded) return r([]);
+          finished = r;
+          q.stdin.write(Uint8Array.from([name.charCodeAt(0), ...bytes]));
+        }),
+    ));
+  let travels = [0, 0, 0, 0],
+    last = Date.now(),
+    over = false;
+  (async () => {
+    while (!over) {
+      await new Promise((r) => setTimeout(r, 8));
+      const ms = Math.min(60000, Date.now() - last);
+      last += ms;
+      if (!over) await tell('M', [ms & 255, ms >> 8]);
+    }
+  })();
+  const toF4 = async (hex, page) => {
+    const got = await tell('H', [...Buffer.from(hex, 'hex')]);
+    const a = got.find((x) => x.startsWith('answer '));
+    if (a) await page.eval(`mock.answer('${a.slice(7)}')`);
+  };
+
+  // ---- The page ----
+  await test(
+    70,
+    { setup: MOCK, bind: { toF4 } },
+    async (page) => {
+      c = page;
+      const shown = () => c.eval("['f4-run','f4-keep','f4-stop'].filter(x=>!$(x).disabled).map(x=>$(x).textContent).join()");
+      await c.running();
+      await c.eval("load(EXAMPLES.find((e) => e.name === 'AI coding keys').code, 'x')");
+      await c.running();
+      const status = (s, ms) => c.until(`$('f4-status').textContent === ${JSON.stringify(s)}`, ms);
+      const output = (s) =>
+        c.until(`$('output').textContent.includes(${JSON.stringify(s)})`, 15000).catch(async () => ok('output: ' + s, false, await c.text('output')));
+      const program = async (body, top = '') => {
+        await c.eval(
+          `load(${JSON.stringify(`#include "f4.h"\nvolatile int zero;\nunsigned *volatile at;\n${top}\nvoid loop(void) { ${body} }`)}, 'x')`,
+        );
+        await c.until("$('status').textContent !== 'Compiling…'");
+      };
+      const go = async (id = 'f4-run') => {
+        await c.click('#' + id);
+      };
+      const press = async (key) => {
+        log.length = 0;
+        travels = [0, 0, 0, 0];
+        travels[key] = 210;
+        await tell('T', travels);
+        await c.sleep(120);
+        await tell('T', [0, 0, 0, 0]);
+        await c.sleep(120);
+        return log.filter((x) => /^(keys|media)/.test(x)).join();
+      };
+
+      if (part === 'enter') {
+        await c.eval(
+          "window.seen = []; new MutationObserver((l) => l.forEach((m) => { for (const n of m.addedNodes) seen.push('+' + n.className + ': ' + n.textContent); if (m.removedNodes.length) seen.push('cleared'); })).observe($('output'), { childList: true })",
+        );
+        await c.eval(
+          'window.sent = 0; { const post = compiler.postMessage.bind(compiler); compiler.postMessage = (m) => { if (m.forF4) sent++; post(m); }; }',
+        );
+        const example = async (name) => {
+          await c.eval(`load(EXAMPLES.find((e) => e.name === '${name}').code, 'x')`);
+          await c.until("$('status').textContent !== 'Compiling…'");
+        };
+        for (const [button, wait] of [
+          ['f4-run', 'Runs on the F4'],
+          ['f4-keep', 'Kept on the F4'],
+        ]) {
+          await example('AI coding keys');
+          await c.sleep(400);
+          await c.eval('seen.length = 0; sent = 0');
+          await go(button);
+          await output(wait);
+          await status('Running');
+          await c.sleep(200);
+          travels = [0, 0, 0, 210];
+          log.length = 0;
+          await tell('T', travels);
+          await c.sleep(2500);
+          travels = [0, 0, 0, 0];
+          await tell('T', travels);
+          await c.sleep(2500);
+          ok(`${button}: Enter of the F4 does not press it again`, (await c.eval('sent')) === 1 && log.some((x) => x.startsWith('keys 0028')), [
+            await c.eval('sent'),
+            log.filter((x) => /^keys/.test(x)),
+          ]);
+          console.log('   ' + (await c.eval('seen')).join('\n   '));
+        }
+
+        await c.eval("sent = 0; $('f4-run').focus()");
+        await c.enter();
+        await c.sleep(1500);
+        await status('Running');
+        await press(3);
+        await press(3);
+        await c.sleep(300);
+        ok('started with the keyboard: once', (await c.eval('sent')) === 1, await c.eval('sent'));
+        await go('f4-stop');
+        await c.until("$('f4-stop').textContent === 'Remove'");
+        await tell('K');
+        await c.enter();
+        await c.sleep(400);
+        ok('Enter after Stop does not remove the kept program', await c.eval("$('f4-stop').textContent === 'Remove' && f4Keeps"));
+        await c.click('#run');
+        await c.sleep(600);
+        await c.eval('window.runs = 0; { const old = run; run = (...a) => { runs++; old(...a); }; }');
+        await press(3);
+        await c.sleep(300);
+        ok('the same for Run', (await c.eval('runs')) === 0, await c.eval('runs'));
+        await c.click('#examples button:nth-child(2)');
+        await c.sleep(600);
+        await c.eval("print('mark')");
+        await press(3);
+        await c.sleep(200);
+        ok('and for an example', (await c.eval("$('output').textContent")).includes('mark'));
+        for (const name of ['about', 'vibe']) {
+          await c.click(`#${name}-open`);
+          await c.escape();
+          await press(3);
+          await c.sleep(200);
+          ok('and for ' + name, !(await c.eval(`$('${name}').open`)));
+        }
+        await c.click('#f4-firmware');
+        await c.sleep(200);
+        await c.enter();
+        await c.sleep(200);
+        ok(
+          'and in the Firmware window',
+          await c.eval("$('firmware').open && !$('firmware-steps').classList.contains('done') && location.pathname === '/'"),
+        );
+        await c.click('#firmware-close');
+        const before = await c.eval('code');
+        ok('the program in the editor is the same', before === (await c.eval("EXAMPLES.find((e) => e.name === 'AI coding keys').code")), before);
+      } else if (part === 'run') {
+        ok('at the start', (await c.text('f4-status')) === 'Not connected' && (await shown()) === 'Run on F4,Keep on F4', [
+          await c.text('f4-status'),
+          await shown(),
+        ]);
+        await c.shot('start.png');
+        await c.eval('mock.choose = false');
+        await go();
+        await c.sleep(300);
+        ok(
+          'no F4 chosen: nothing happens',
+          (await c.text('f4-status')) === 'Not connected' && (await c.eval('mock.asked')) === 1 && !(await c.text('output')).includes('F4:'),
+          [await c.text('f4-status'), await c.text('output')],
+        );
+        await c.eval("mock.choose = true; mock.name = 'Keychron F4 HE 8K'; mock.plug()");
+        await go();
+        await c.until("$('firmware').open");
+        await c.click('#firmware-close');
+        ok(
+          'other firmware: not opened, the firmware window opens',
+          (await c.eval('!mock.device.opened')) && (await c.text('f4-status')) === 'Not connected' && (await c.eval("!$('f4-run').disabled")),
+          0,
+        );
+        console.log('      ', await c.text('output'));
+        await c.shot('other.png');
+        await c.eval("mock.name = 'Keychron F4 Studio'; mock.plug(); mock.granted = false");
+        const t = Date.now();
+        await go();
+        await status('Running', 15000);
+        console.log('       the first program runs after', Date.now() - t, 'ms;', await c.eval('mock.filter'));
+        ok('runs', (await shown()) === 'Run on F4,Keep on F4,Stop' && (await c.text('output')).startsWith('Runs on the F4'), [
+          await shown(),
+          await c.text('output'),
+        ]);
+        await c.shot('running.png');
+        ok('Enter from the F4', (await press(3)) === 'keys 00280000000000,keys 00000000000000', log);
+        const t2 = Date.now();
+        await program('if (f4_pushed(FRONT_LEFT, 2)) f4_print("Hello %d", f4_random(1));');
+        await go();
+        await status('Running');
+        console.log('       the next one after', Date.now() - t2, 'ms');
+        await press(2);
+        await output('F4: Hello 0');
+        await press(2);
+        ok('text of the F4', (await c.text('output')).endsWith('F4: Hello 0F4: Hello 0'), await c.text('output'));
+        await c.eval('mock.drop = 40');
+        await go();
+        await status('Sending…').catch(() => {});
+        await status('Running');
+        await press(2);
+        ok(
+          'a lost part: sent again',
+          (await c.text('output')).endsWith('F4: Hello 0') && !(await c.text('output')).includes('did not'),
+          await c.text('output'),
+        );
+        await go('f4-stop');
+        await status('Connected');
+        ok('stopped', (await shown()) === 'Run on F4,Keep on F4', await shown());
+        await tell('K');
+        ok('normal keys', log.at(-1) === 'normal keys 01', log);
+        await program('f4_print("line %d", f4_ms());');
+        await go();
+        await status('Running');
+        await c.sleep(1200);
+        await go('f4-stop');
+        await status('Connected');
+      } else if (part === 'wrong') {
+        await go();
+        await status('Running', 15000);
+        for (const [body, text, top] of [
+          ['if (f4_ms() == 300) f4_print("%d", 5 / zero);', 'it divided by zero'],
+          [
+            'if (f4_ms() == 300) zero = deep(1);',
+            'its stack is full',
+            'int deep(int n) { volatile char room[99]; room[n % 90] = 1; return deep(n + 1) + room[3]; }',
+          ],
+          ['if (f4_ms() == 300) { at = (unsigned *)0x20000010; *at = 1; }', 'memory that is not its own (address 0x20000010)'],
+          ['if (f4_ms() == 300) while (true) zero++;', 'does not return'],
+          ['if (f4_ms() == 300) f4_print("%f", big[zero + 9]);', null, 'float big[10];'],
+        ]) {
+          await program(body, top);
+          await go();
+          if (text) {
+            await output(text);
+            await status('Stopped');
+            ok(text, (await shown()) === 'Run on F4,Keep on F4', await shown());
+            console.log('      ', await c.eval("[...$('output').children].at(-1).textContent"));
+          } else {
+            await output('F4: 0.000000');
+            ok('double in f4_print', true);
+          }
+          if (/address/.test(text)) await c.shot('crash.png');
+        }
+        await program('int q = 1', '');
+        await go();
+        await c.sleep(1500);
+        ok('a mistake in the program', /^Line 5: expected ';'/.test(await c.text('output')) && (await c.text('f4-status')) === 'Running', [
+          await c.text('output'),
+          await c.text('f4-status'),
+        ]);
+        await program('zero = big[zero];', 'char big[60000];');
+        await go();
+        await output('more memory than the F4 has');
+        ok('too large', true);
+        console.log('      ', await c.text('output'));
+        await program('help();', 'void help(void);');
+        await go();
+        await output('help');
+        console.log('      ', await c.text('output'));
+        await c.eval('mock.plugged = false');
+        await program('');
+        await go();
+        await output('F4: gone');
+        ok('no connection', true);
+        console.log('      ', await c.text('output'), '|', await c.text('f4-status'));
+      } else {
+        await status('Connected');
+        ok(
+          'an F4 that was chosen before: by itself',
+          (await c.eval('mock.asked')) === 0 && (await shown()) === 'Run on F4,Keep on F4',
+          await shown(),
+        );
+        await program(
+          'if (f4_pushed(3, 2)) { f4_save(2, f4_load(2) + 1); f4_print("saved %d", f4_load(2)); }',
+          'void setup(void) { f4_print("start %d", f4_load(2)); }',
+        );
+        await go('f4-keep');
+        await output('Kept on the F4');
+        await output('F4: start 0');
+        await c.shot('kept.png');
+        await press(3);
+        await press(3);
+        await output('F4: saved 2');
+        ok('kept', (await shown()) === 'Run on F4,Keep on F4,Stop', await shown());
+        await go('f4-stop');
+        await status('Connected');
+        await c.until("$('f4-stop').textContent === 'Remove'");
+        ok('Remove', true);
+        await c.eval('mock.unplug()');
+        await tell('P');
+        ok('unplugged', (await c.text('f4-status')) === 'Not connected' && (await shown()) === 'Run on F4,Keep on F4', [
+          await c.text('f4-status'),
+          await shown(),
+        ]);
+        await c.eval("$('clear').click(); $('output').replaceChildren()");
+        await c.sleep(300);
+        await c.eval('mock.plug()');
+        await status('Running');
+        await output('F4: start 2');
+        ok('plugged in: connects, and the kept program runs with its number', true);
+        await go();
+        await output('F4: start 2');
+        await status('Running');
+        await program('', 'void setup(void) { f4_print("other %d", f4_load(2)); }');
+        await go();
+        await output('F4: other 0');
+        ok('another program has its own numbers', true);
+        await go('f4-stop');
+        await c.until("$('f4-stop').textContent === 'Remove'");
+        await go('f4-stop');
+        await c.until("$('f4-stop').disabled");
+        ok('removed', (await c.text('f4-status')) === 'Connected', await c.text('f4-status'));
+        await c.eval('mock.unplug()');
+        await tell('P');
+        await c.sleep(300);
+        await c.eval('mock.plug()');
+        await status('Connected');
+        await c.sleep(1500);
+        ok('does not start again', (await c.text('f4-status')) === 'Connected', await c.text('f4-status'));
+      }
+
+      ok('nothing wrong in the emulator', wrong.length === 0, wrong);
+    },
+    async () => {
+      over = true;
+      await turn;
+      await sleep(50);
+      q.stdin.end();
+      q.kill();
+    },
+  );
+})();
