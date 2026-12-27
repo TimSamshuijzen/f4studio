@@ -43,7 +43,8 @@ const withSettings = (from) => {
 };
 
 test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') }, async (c) => {
-  const downloads = fs.mkdtempSync(path.join(TEMPORARY, 'downloads-'));
+  const downloads = path.join(c.profile, 'downloads of the test');
+  fs.mkdirSync(downloads);
   fs.writeFileSync(COPY, original);
   await c.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads, eventsEnabled: true });
   const text = () => c.text('firmware-text');
@@ -356,5 +357,4 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') }, async (c) =
     c.downloads.every((one) => one.startsWith('f4-copy-')),
     c.downloads,
   );
-  fs.rmSync(downloads, { recursive: true, force: true, maxRetries: 5 });
 });

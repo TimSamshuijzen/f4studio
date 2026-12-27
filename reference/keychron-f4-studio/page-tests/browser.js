@@ -94,6 +94,7 @@ async function open({ width = 1440, height = 900, mobile = false, unpacks = fals
   const c = {
     errors,
     downloads,
+    profile, // the folder of this Chrome: close() deletes it, with everything in it
     send,
     sleep,
     async eval(expression) {
