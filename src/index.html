@@ -247,6 +247,20 @@
   .about code { color: #d9dcdd; font: 13px var(--mono); }
   .about dd code { white-space: nowrap; }
   .about pre { margin: 12px 0 0; padding: 12px 16px; overflow: auto; border-radius: 9px; background: var(--code); font: 13px/1.6 var(--mono); }
+  /* From one firmware to the other: down on the left, up on the right */
+  .flow { display: block; width: 100%; max-width: 560px; height: 464px; margin: 20px auto 18px; fill: none; stroke: #596166; stroke-width: 1.5; }
+  .flow rect { fill: #383f43; }
+  .flow, .flow svg { overflow: visible; }
+  .flow .state { fill: var(--code); }
+  .flow line { stroke: var(--quiet); marker-end: url(#flow-tip); }
+  .flow marker { fill: var(--quiet); stroke: none; }
+  .flow .copy { fill: #2c3d4f; stroke: var(--blue); }
+  .flow line.copy { marker: none; }
+  .flow .tip { fill: var(--blue); stroke: none; }
+  .flow text { fill: var(--text); stroke: none; font-size: 13px; text-anchor: middle; }
+  .flow .name { font-size: 15px; font-weight: 600; }
+  .flow .yes { fill: var(--green); }
+  .flow .no { fill: var(--yellow); }
   .about kbd, .steps kbd { padding: 1px 6px; border: 1px solid #596166; border-bottom-width: 2px; border-radius: 5px; background: #3b4246; font: 12px var(--mono); }
 
   /* ---- VIBE: the light of the four keys shines from behind its button and, softly, its window ---- */
@@ -386,7 +400,7 @@
     footer { padding: 10px 12px 16px; }
   }
   @media (max-width: 440px) { .read-only { flex: 0 0 min-content; margin: 0 6px; padding: 1px 4px; font-size: 10px; letter-spacing: .02em; line-height: 11px; } }  /* in two lines */
-  @media (max-width: 380px) { .bar { gap: 5px; } .button:not(.small) { gap: 6px; padding: 0 9px; } .banner nav { gap: 6px; } .tabs [aria-pressed] { padding: 0 7px; } .read-only { margin: 0 3px; } .vibe-key { margin-right: 11px; } }
+  @media (max-width: 380px) { .bar { gap: 5px; } .button:not(.small) { gap: 6px; padding: 0 9px; } .banner nav { gap: 6px; } .tabs [aria-pressed] { padding: 0 7px; } .read-only { margin: 0 3px; } .vibe-key { margin-right: 11px; } .flow text { font-size: 11px; } }
   @media (pointer: coarse) {  /* a phone or a tablet */
     .code pre, .code textarea { font-size: 16px; line-height: 24px; }  /* a smaller text box makes an iPhone zoom in */
     .letter, .hint span { display: none; }
@@ -556,10 +570,36 @@ void loop(void) { }   // 1000 times a second</pre>
     <p>Click VIBE, and tell your idea. VIBE makes a prompt with your idea, the rules for a program, and all of f4.h. Paste that in a chat with an AI. Then copy its answer and paste it in this page: your program starts.</p>
 
     <h3>On your real F4</h3>
+    <p>You need Chrome or Edge on a computer. An F4 has one firmware at a time. Programs need the Studio firmware, but Keychron Launcher only works with Keychron’s own firmware. With the Firmware button, you go from one to the other, and back:</p>
+    <!-- The steps have the same names as in the Firmware window. Places from left to right are in %: on a phone the chart gets narrower, not smaller. -->
+    <svg class="flow" role="img" aria-label="With Keychron’s firmware, Keychron Launcher works and your programs do not work. To install the Studio firmware: click Firmware, then Install this. Start the F4 for new firmware, choose the F4, save the copy, and install the Studio firmware. Then your programs work, and Keychron Launcher does not work. To go back: click Firmware, then Go back to this. Choose your copy, start the F4 for new firmware, choose the F4, and put the copy on the F4.">
+      <marker id="flow-tip" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0l8 4-8 4z"/></marker>
+      <rect class="state" y="0" width="100%" height="78" rx="9"/><text class="name" x="50%" y="25">Keychron’s firmware</text><text class="yes" x="50%" y="46">Keychron Launcher works</text><text class="no" x="50%" y="64">Your programs do not work</text>
+      <svg width="40%">
+        <line x1="50%" y1="78" x2="50%" y2="95"/><rect y="96" width="100%" height="40" rx="7"/><text x="50%" y="113">Click Firmware, <tspan x="50%" dy="15">then Install this…</tspan></text>
+        <line x1="50%" y1="136" x2="50%" y2="153"/><rect y="154" width="100%" height="40" rx="7"/><text x="50%" y="171">Start the F4 <tspan x="50%" dy="15">for new firmware</tspan></text>
+        <line x1="50%" y1="194" x2="50%" y2="211"/><rect y="212" width="100%" height="40" rx="7"/><text x="50%" y="236">Choose the F4</text>
+        <line x1="50%" y1="252" x2="50%" y2="269"/><rect class="copy" y="270" width="100%" height="40" rx="7"/><text x="50%" y="294">Save the copy</text>
+        <line x1="50%" y1="310" x2="50%" y2="327"/><rect y="328" width="100%" height="40" rx="7"/><text x="50%" y="345">Install the <tspan x="50%" dy="15">Studio firmware</tspan></text>
+        <line x1="50%" y1="368" x2="50%" y2="385"/>
+      </svg>
+      <svg x="60%" width="40%">
+        <line x1="50%" y1="96" x2="50%" y2="79"/>
+        <line x1="50%" y1="154" x2="50%" y2="137"/><rect y="96" width="100%" height="40" rx="7"/><text x="50%" y="113">Put the copy <tspan x="50%" dy="15">on the F4</tspan></text>
+        <line x1="50%" y1="212" x2="50%" y2="195"/><rect y="154" width="100%" height="40" rx="7"/><text x="50%" y="178">Choose the F4</text>
+        <line x1="50%" y1="270" x2="50%" y2="253"/><rect y="212" width="100%" height="40" rx="7"/><text x="50%" y="229">Start the F4 <tspan x="50%" dy="15">for new firmware</tspan></text>
+        <line x1="50%" y1="328" x2="50%" y2="311"/><rect class="copy" y="270" width="100%" height="40" rx="7"/><text x="50%" y="294">Choose your copy</text>
+        <line x1="50%" y1="386" x2="50%" y2="369"/><rect y="328" width="100%" height="40" rx="7"/><text x="50%" y="345">Click Firmware, then <tspan x="50%" dy="15">Go back to this…</tspan></text>
+      </svg>
+      <line class="copy" x1="40%" y1="290" x2="60%" y2="290"/>
+      <svg class="copy" x="50%"><path class="tip" d="M-23 286l8 4-8 4z"/><path d="M-13 273H5l8 8v26h-26zM5 273v8h8"/><text y="323">Your copy</text></svg>
+      <svg x="60%"><path class="tip" d="M-9 286l8 4-8 4z"/></svg>
+      <rect class="state" y="386" width="100%" height="78" rx="9"/><text class="name" x="50%" y="411">Studio firmware</text><text class="no" x="50%" y="432">Keychron Launcher does not work</text><text class="yes" x="50%" y="450">Your programs work</text>
+    </svg>
     <ul>
-      <li>You need Chrome or Edge on a computer. Connect shows which firmware your F4 has, and changes nothing on it.</li>
-      <li>An F4 has one firmware at a time. Keychron’s own firmware works with Keychron Launcher, but cannot run your programs. The Studio firmware runs your programs, but Keychron Launcher does not work with it.</li>
-      <li>The Firmware button installs the Studio firmware, at your own risk. Before that, you save a copy of everything on the F4. Keep that file: with it, the same button puts Keychron’s firmware and your settings back.</li>
+      <li>You install the Studio firmware at your own risk. The first time, Windows also needs a driver: the Firmware window tells you how.</li>
+      <li>Your copy is a file with everything that is on the F4, also your Launcher settings. Keep it: without that file, you cannot go back.</li>
+      <li>Connect shows which firmware your F4 has, and changes nothing on it. For the browser, the F4 is a new device with the other firmware, so click Connect once with each firmware.</li>
       <li>Run on F4 starts your program, until you stop it or unplug the F4.</li>
       <li>Keep on F4 also starts it each time you plug in the F4, on any computer. To skip it once, hold the front right key while you plug in the F4.</li>
       <li>All this was tested on one F4 HE 8K, with Chrome on Windows 11. It was not tested on macOS or Linux.</li>

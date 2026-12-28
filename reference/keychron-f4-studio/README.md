@@ -57,7 +57,7 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 |---|---|
 | `simulator.js` | The keys of the simulator, the editor, and programs that go wrong. |
 | `start.js` | What the page starts with, and that it stores no code and no idea in the browser. |
-| `vibe.js` | The gallery, About, VIBE, a file that you drop on the page, and Copy in Output. |
+| `vibe.js` | The gallery, About, VIBE, a file that you drop on the page, and Copy in Output. It also checks that the flow chart in About has the same steps as the Firmware window. |
 | `vibe_answers.js` | Four programs that an AI wrote with the prompt of VIBE (`answers/`). |
 | `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `enter`: the Enter key of the F4 must not press a button of the page again. |
 | `unplug.js` | The F4 is unplugged between a question of the page and the answer, also while a program is on its way. |
@@ -145,7 +145,7 @@ The files in `loader/`:
 
 ## Install the firmware from the page
 
-The button **Firmware** opens a window that first compares the two firmwares: Keychron Launcher works only with Keychron's, and programs only with the Studio firmware. From there, it goes to the steps to install the Studio firmware, or to go back. This uses WebUSB, and the bootloader that is in the chip (`2E3C:DF11`). On Windows, that bootloader needs the WinUSB driver once: see [Make a backup](../keychron-f4-he-8k.md#make-a-backup).
+The button **Firmware** opens a window that first compares the two firmwares: Keychron Launcher works only with Keychron's, and programs only with the Studio firmware. From there, it goes to the steps to install the Studio firmware, or to go back. The flow chart in About shows both ways, with the same names for the steps. This uses WebUSB, and the bootloader that is in the chip (`2E3C:DF11`). On Windows, that bootloader needs the WinUSB driver once: see [Make a backup](../keychron-f4-he-8k.md#make-a-backup).
 
 To install:
 

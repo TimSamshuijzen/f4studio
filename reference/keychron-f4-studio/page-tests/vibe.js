@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tim Samshuijzen
 //
-// vibe.js - the gallery, About, VIBE, a file that you drop on the page, and Copy in Output.
+// vibe.js - the gallery, About and its flow chart, VIBE, a file that you drop on the page, and Copy in Output.
 //
 //   node vibe.js
 'use strict';
@@ -72,6 +72,30 @@ test(80, {}, async (c) => {
   // about
   await c.click('#about-open');
   ok('About opens', await isOpen('about'), 0);
+  // the flow chart says the same as the Firmware window, and its words fit in their boxes
+  const flow = await c.eval(`(() => {
+    const words = (all) => [...all].map((one) => one.textContent).join(' > ');
+    const steps = (goal) => ['Click Firmware, then ' + $('firmware-to-' + goal).textContent, ...[...document.querySelectorAll('#firmware li[data-step]:not(#firmware-driver)')]
+      .filter((one) => [undefined, goal].includes(one.dataset.goal)).map((one) => one.querySelector('b').textContent)];
+    const [head, launcher, programs] = [...document.querySelectorAll('#firmware tr')].map((row) => [...row.children].map((one) => one.firstChild?.data ?? ''));
+    const facts = (n) => [head[n], ...[launcher, programs].map((row) => row[0] + ' ' + row[n].toLowerCase())];
+    const chart = document.querySelector('.flow'), [down, up] = chart.querySelectorAll(':scope > svg');
+    return [[words(down.querySelectorAll('text')), steps('studio').join(' > ')], [words(up.querySelectorAll('text')), steps('keychron').reverse().join(' > ')],
+      [words(chart.querySelectorAll(':scope > text')), [...facts(1), ...facts(2)].join(' > ')]];
+  })()`);
+  for (const [chart, firmware] of flow) ok(`the flow chart: ${chart}`, chart && chart === firmware, firmware);
+  for (const [width, height, mobile] of [[320, 640, true], [390, 844, true], [1440, 900]]) {
+    await c.size(width, height, mobile);
+    const outside = await c.eval(`[...document.querySelectorAll('.flow rect')].flatMap((rect) => {
+      const box = rect.getBoundingClientRect(), out = [];
+      for (let one = rect.nextElementSibling; one?.tagName === 'text'; one = one.nextElementSibling) {
+        const { left, right, top, bottom } = one.getBoundingClientRect();
+        if (left < box.left + 2 || right > box.right - 2 || top < box.top || bottom > box.bottom) out.push(one.textContent);
+      }
+      return out;
+    })`);
+    ok(`${width} px: the words of the flow chart are in their boxes`, !outside.length, outside);
+  }
   await c.click('#about [data-close]');
   ok('Close closes it', !(await isOpen('about')), 0);
   ok('the button has no focus then', await c.eval('document.activeElement === document.body'), await c.eval('document.activeElement.id'));
