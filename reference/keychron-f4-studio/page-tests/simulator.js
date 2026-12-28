@@ -175,8 +175,11 @@ test(80, {}, async (c) => {
   await c.until("$('status').textContent === 'Running'");
   await c.sleep(100);
   ok('numbers stay', (await c.text('output')) === 'kept 5', await c.text('output'));
+  const readOnly = () => c.eval("getComputedStyle(document.querySelector('.read-only')).visibility === 'visible'");
+  ok('main.c does not say READ ONLY', !(await readOnly()), 0);
   await c.click('#tab-api');
   await c.sleep(100);
   await c.shot('api.png');
   ok('f4.h is read only', await c.eval("$('source').readOnly && $('source').value.startsWith('// f4.h')"), 0);
+  ok('and says so', await readOnly(), 0);
 });

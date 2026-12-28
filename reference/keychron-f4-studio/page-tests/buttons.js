@@ -23,6 +23,7 @@ test(70, { setup: HID }, async (c) => {
     busy: "showF4('Compiling…','busy')",
     'long F4 status': "showF4('Not connected, with a very long text in this place that cannot fit','bad')",
     'not connected': "f4=null;f4State=0;f4Keeps=false;showF4('Not connected')",
+    'f4.h': 'showFile(true)',
     'another example': "load(EXAMPLES[5].code, 'x');cards[5].blur()",
     'own code': "code='x';paint();print('Line 1: wrong','error')",
     'many keys sent':
@@ -61,7 +62,7 @@ test(70, { setup: HID }, async (c) => {
       }
     }
     const fit = await c.eval(
-      "({wide:document.documentElement.scrollWidth-innerWidth, cut:[...document.querySelectorAll('.bar .button, .small')].filter(b=>b.scrollWidth>b.clientWidth&&b.offsetWidth).map(b=>b.id), right:[...document.querySelectorAll('.bar .button:not(#firmware *)')].map(b=>Math.round(b.getBoundingClientRect().right)).reduce((a,b)=>Math.max(a,b))})",
+      "({wide:Math.max(...[document.documentElement, document.querySelector('.tabs')].map(e=>e.scrollWidth-e.clientWidth)), cut:[...document.querySelectorAll('.bar .button, .small')].filter(b=>b.scrollWidth>b.clientWidth&&b.offsetWidth).map(b=>b.id), right:[...document.querySelectorAll('.bar .button:not(#firmware *)')].map(b=>Math.round(b.getBoundingClientRect().right)).reduce((a,b)=>Math.max(a,b))})",
     );
     ok(`${w} x ${h}: nothing moves`, !names.length, names);
     ok(`${w} x ${h}: everything fits`, fit.wide <= 0 && !fit.cut.length && fit.right <= w - 8, fit);

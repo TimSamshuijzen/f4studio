@@ -77,6 +77,8 @@
   .tabs [aria-pressed]:hover { color: var(--text); }
   .tabs [aria-pressed=true] { background: var(--code); color: var(--text); box-shadow: inset 0 2px 0 var(--yellow); }
   .tabs [aria-pressed]:focus-visible { outline-offset: -3px; }
+  .read-only { align-self: center; margin: 0 12px; color: var(--quiet); font-size: 10.5px; font-weight: 600; letter-spacing: .08em; line-height: 13px; }
+  #tab-api[aria-pressed=false] + .read-only { visibility: hidden; }
   .below { display: flex; gap: 11px; min-height: 0; }
   .result { flex: 1; }
   .panel header, .try > header { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--desk-low); font-size: 13px; }
@@ -282,7 +284,7 @@
   .steps li:nth-child(even)::before { content: ""; flex: none; width: 8px; height: 8px; border: solid #b5afa4; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
   .steps .button { width: 172px; }
   .steps .button:not(:disabled) svg { color: #2f9a5b; }
-  #vibe-note { min-height: calc(3 * 1.45em); margin: 14px 0 0; color: var(--quiet); font-size: 13px; }  /* room for the longest text */
+  #vibe-note { min-height: calc(2 * 1.45em); margin: 14px 0 0; color: var(--quiet); font-size: 13px; }  /* room for the longest text */
   #vibe-note.bad { color: var(--red); }
 
   /* ---- The firmware of the F4 ---- */
@@ -343,7 +345,7 @@
     .steps .button { width: 100%; }
     footer { padding: 10px 12px 16px; }
   }
-  @media (max-width: 380px) { .bar { gap: 5px; } .button:not(.small) { gap: 6px; padding: 0 9px; } .banner nav { gap: 6px; } }
+  @media (max-width: 380px) { .bar { gap: 5px; } .button:not(.small) { gap: 6px; padding: 0 9px; } .banner nav { gap: 6px; } .tabs [aria-pressed] { padding: 0 9px; } .read-only { margin: 0 5px; } .vibe-key { margin-right: 11px; } }
   @media (pointer: coarse) {  /* a phone or a tablet */
     .code pre, .code textarea { font-size: 16px; line-height: 24px; }  /* a smaller text box makes an iPhone zoom in */
     .letter, .hint span { display: none; }
@@ -380,7 +382,7 @@
     <div class="gallery" id="examples" role="group" aria-label="Examples"></div>
     <div class="editor">
       <div class="tabs" role="group" aria-label="File">
-        <button id="tab-main" aria-pressed="true">main.c</button><button id="tab-api" aria-pressed="false" title="Everything your program can use">f4.h</button>
+        <button id="tab-main" aria-pressed="true">main.c</button><button id="tab-api" aria-pressed="false" title="Everything your program can use">f4.h</button><span class="read-only">READ ONLY</span>
         <button id="vibe-open" class="vibe-key" aria-haspopup="dialog" title="Tell your idea, and let an AI write the program">VIBE</button>
         <button id="open" class="button small" title="Open a C file from your computer" aria-label="Open"><svg><use href="#i-open"/></svg><span class="words">Open</span></button>
         <button id="save" class="button small" title="Download the program as main.c" aria-label="Download"><svg><use href="#i-save"/></svg><span class="words">Download</span></button>
@@ -2060,7 +2062,7 @@ function openVibe() {
   tellVibe();
 }
 
-function tellVibe(text = 'Use a strong AI model: a weaker one makes more mistakes. When something is wrong, tell the AI in the same chat. For mistakes in the code, click Copy in the Output panel.', kind = '') {
+function tellVibe(text = 'Use a strong AI model: a weaker one makes more mistakes.', kind = '') {
   $('vibe-note').textContent = text;
   $('vibe-note').className = kind;
 }
