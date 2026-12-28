@@ -79,8 +79,8 @@
   .tabs [aria-pressed]:focus-visible { outline-offset: -3px; }
   .below { display: flex; gap: 11px; min-height: 0; }
   .result { flex: 1; }
-  .panel header { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--desk-low); font-size: 13px; }
-  .panel h2 { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .panel header, .try > header { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--desk-low); font-size: 13px; }
+  .panel h2, .try > header h2 { font-size: 13px; font-weight: 600; white-space: nowrap; }
   #f4-bar { flex: none; width: clamp(244px, 20vw, 290px); }
   #f4-bar .bar { flex: 1; display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 12px 9px; padding: 8px 11px 11px; }
   #f4-bar .button { padding: 0 6px; }
@@ -131,7 +131,7 @@
   .card:hover { background: linear-gradient(#515b60, #434b50); color: #fff; }
   .card:active { transform: translateY(2px); box-shadow: inset 0 1px 0 #ffffff1c, 0 1px 0 #171a1c, 0 1px 2px #0005; }
   .card:hover .keycap:not(.off), .card[aria-pressed=true] .keycap:not(.off) { --l: 1; }
-  .card[aria-pressed=true] { background: linear-gradient(#596368, #485055); color: #fff; box-shadow: inset 0 2px 0 var(--yellow), inset 0 0 0 1px #ffffff1f, 0 3px 0 #171a1c, 0 5px 7px #0004; }
+  .card[aria-pressed=true] { background: linear-gradient(#596368, #485055); color: #fff; box-shadow: inset 0 0 0 2px var(--yellow), 0 3px 0 #171a1c, 0 5px 7px #0004; }
   .card:focus-visible { outline-offset: -2px; }
   @media (prefers-reduced-motion: no-preference) {
     .card:hover .keycap { animation: push .5s calc(var(--n) * .11s) ease-in-out; }
@@ -143,8 +143,8 @@
   .try { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow: auto; }
 
   /* The keypad, in millimetres. --d: how deep a key is, 0 to 1. --c and --l: the colour and the level of its light. */
-  .try > header { flex: none; display: flex; align-items: center; gap: 6px; margin-bottom: -4px; font-size: 13px; }
-  .f4 { flex: none; display: block; width: 100%; height: clamp(254px, 47vh - 107px, 420px); user-select: none; -webkit-user-select: none; }
+  .try > header { height: 32px; border: 1px solid var(--line); border-radius: 9px; }  /* the header of a panel, without the panel */
+  .f4 { flex: none; display: block; width: 100%; height: clamp(240px, 52vh - 160px, 420px); user-select: none; -webkit-user-select: none; }
   .f4 text { font-family: system-ui, "Segoe UI", sans-serif; }
   .key { --d: 0; --c: #000; --l: 0; cursor: pointer; touch-action: none; outline: none; }
   .glow { fill: var(--c); opacity: var(--l); filter: blur(.8px); }
