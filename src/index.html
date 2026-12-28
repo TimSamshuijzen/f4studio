@@ -167,14 +167,21 @@
 
   /* ---- The two circuit boards ---- */
 
-  .boards { flex: none; margin: 0; }
-  .boards svg { display: block; width: 100%; height: clamp(156px, 20.5vh, 250px); }
+  .boards { flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0; }
+  .boards svg { min-width: 0; height: clamp(156px, 20.5vh, 206px); }
   .boards text { fill: #dfe3e4; font: 600 1.12px/1 var(--mono); }
   .boards .caption { fill: var(--quiet); font: 2.7px system-ui, "Segoe UI", sans-serif; }
   .silk { fill: none; stroke: #cfd4d6; stroke-width: .17; }
   .metal, .pin { fill: #dad8d0; } .tan { fill: #b88a58; } .black { fill: #0c0c0e; } .track { fill: none; stroke: #3b3a40; stroke-width: .2; }
   .led { --c: #000; --l: 0; }
   .led .glow { opacity: calc(var(--l) * .85); }
+  .memory { flex: none; display: grid; gap: 14px; width: 84px; font-size: 12px; line-height: 16px; white-space: nowrap; }
+  .memory p { margin: 0; }
+  .memory b { font-weight: 600; }
+  .memory i { display: block; height: 6px; margin: 3px 0; border-radius: 3px; background: linear-gradient(var(--blue) 0 0) 0 / calc(var(--used, 0) * 100%) no-repeat, var(--code); }
+  .memory span { color: var(--quiet); font-variant-numeric: tabular-nums; }
+  .memory .bad i { background: var(--red); }
+  .memory .bad span { color: var(--red); }
 
   .hint { flex: none; margin: 0; color: var(--quiet); font-size: 13px; text-align: center; text-wrap: balance; }
   .hint kbd { font: 600 12px var(--mono); color: var(--text); }
@@ -436,6 +443,10 @@
 
     <figure class="boards">
       <svg id="boards" viewBox="-.5 -2.4 77.4 46.4" role="img" aria-label="The two circuit boards of the F4"></svg>
+      <div class="memory">
+        <p id="memory-flash" title="Keep on F4 puts your program in the flash. The rest of the flash is for the firmware."><b>Flash</b><i></i><span>–</span></p>
+        <p id="memory-ram" title="Your program runs in the RAM, and its variables are there too. Its stack has 8 KB more."><b>RAM</b><i></i><span>–</span></p>
+      </div>
     </figure>
 
     <div class="computer">
@@ -499,7 +510,7 @@ void loop(void) { }   // 1000 times a second</pre>
     <h3>Inside the F4</h3>
     <dl>
       <dt>Chip</dt><dd>Artery AT32F405, an ARM Cortex-M4F of up to 216 MHz</dd>
-      <dt>Memory</dt><dd>256 KB of flash and 102 KB of RAM. Your program can use 64 KB of that RAM.</dd>
+      <dt>Memory</dt><dd>256 KB of flash and 102 KB of RAM. Your program can use 60 KB of that flash and 56 KB of that RAM, and 8 KB of RAM for its stack.</dd>
       <dt>Keys</dt><dd>Four magnetic sensors, which measure how deep each key is</dd>
       <dt>Lights</dt><dd>One colour light below each key</dd>
     </dl>
@@ -1239,12 +1250,16 @@ typedef struct {
 #endif
 </script>
 <script type="text/plain" id="f4.ld">
-/* f4.ld - where the parts of a program go in the memory of the F4. The addresses are the ones in f4_link.h. */
-MEMORY { ram : ORIGIN = 0x2000A000, LENGTH = 56K }
+/* f4.ld - where the parts of a program go in the memory of the F4. The addresses are the ones in f4_link.h and f4_loader.c. */
+MEMORY {
+  ram : ORIGIN = 0x2000A000, LENGTH = 56K
+  flash : ORIGIN = 0x08020010, LENGTH = 60K - 16
+}
 ENTRY(f4_link)
 SECTIONS {
   .program : { KEEP(*(.link)) *(.text .text.*) *(.rodata .rodata.*) *(.data .data.*) . = ALIGN(4); } > ram
   .bss (NOLOAD) : { *(.bss .bss.*) *(COMMON) } > ram
+  .kept (NOLOAD) : { . += SIZEOF(.program); } > flash  /* no content, only the room that Keep on F4 needs */
   /DISCARD/ : { *(.ARM.*) *(.comment) *(.note*) }
 }
 </script>
@@ -1630,8 +1645,14 @@ async function buildForF4(text) {
     };
   }
   const linked = await run({ 'main.o': main.made, ...f4Library },
-    ['ld.lld', '-T', 'f4.ld', 'main.o', 'library.o', 'math.o', '--gc-sections', '--oformat=binary', '-o', 'made.bin'], 'made.bin');
-  return { messages: [...main.messages, ...linked.messages], made: linked.made };
+    ['ld.lld', '-T', 'f4.ld', 'main.o', 'library.o', 'math.o', '--gc-sections', '--print-memory-usage', '--oformat=binary', '-o', 'made.bin'], 'made.bin');
+  const table = /^Memory region|^ +(\w+): +(\d+) (K?)B +(\d+) (K?)B /;
+  const memory = {};  // for flash and ram: the bytes that the program uses, and the bytes that there are
+  for (const line of linked.messages) {
+    const [, name, used, usedKB, size, sizeKB] = table.exec(line) ?? [];
+    if (name) memory[name] = [used * (usedKB ? 1024 : 1), size * (sizeKB ? 1024 : 1)];
+  }
+  return { messages: [...main.messages, ...linked.messages.filter((line) => !table.test(line))], made: linked.made, memory };
 }
 
 async function build(text) {
@@ -1730,7 +1751,7 @@ onmessage = async ({ data }) => {
       postMessage({ ready: true, llvm });
     } catch (error) { postMessage({ failed: error.message }); }
   } else if (data.forF4) {
-    postMessage({ forF4: true, ...await buildForF4(data.text).catch((error) => ({ messages: [`error: ${error.message}`], made: null })) });
+    postMessage({ id: data.id, forF4: true, ...await buildForF4(data.text).catch((error) => ({ messages: [`error: ${error.message}`], made: null })) });
   } else {
     postMessage({ id: data.id, ...await build(data.text) });
   }
@@ -2121,8 +2142,24 @@ function showMessages({ messages, made }) {
 
 function showBuild(result) {
   const errors = showMessages(result);
-  if (result.made) startProgram(result.made);
-  else setStatus(errors, 'bad');
+  if (result.made) {
+    startProgram(result.made);
+    compiler.postMessage({ id: build, forF4: true, text: code });  // only for its size
+  } else {
+    setStatus(errors, 'bad');
+    showMemory();
+  }
+}
+
+// How much of the flash and the RAM the program fills on the F4. Without numbers: not known.
+function showMemory(memory = {}) {
+  for (const name of ['flash', 'ram']) {
+    const [used, size] = memory[name] ?? [0, 1];
+    const meter = $(`memory-${name}`);
+    meter.style.setProperty('--used', used / size);
+    meter.classList.toggle('bad', used > size);
+    meter.querySelector('span').textContent = used ? `${(used / 1024).toFixed(1)} of ${Math.round(size / 1024)} KB` : '–';
+  }
 }
 
 function startCompiler() {
@@ -2143,8 +2180,10 @@ function startCompiler() {
       for (const id of ['run', 'f4-run', 'f4-keep', 'f4-firmware']) $(id).disabled = false;
       run(heading);
     }
-    if (data.forF4) f4Build(data);
-    else if (data.id === build && data.messages) showBuild(data);
+    if (data.forF4) {
+      if (!data.id || data.id === build) showMemory(data.memory);
+      if (!data.id) f4Build(data);
+    } else if (data.id === build && data.messages) showBuild(data);
   };
   const headers = {};
   for (const script of document.querySelectorAll('[data-header]')) headers[`/f4/${script.id}`] = script.textContent.replace(/^\n/, '');

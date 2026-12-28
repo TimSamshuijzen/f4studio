@@ -120,7 +120,20 @@ test(80, {}, async (c) => {
   await c.mouse('mouseReleased', ...at(2, 2));
   await c.sleep(120);
   ok('own program', (await c.text('typed')) === 'Hi!', await c.text('typed'));
-  // an example in its place
+  // the meters beside the main chip
+  const memory = () => c.eval("['flash', 'ram'].map((name) => $(`memory-${name}`).textContent + $(`memory-${name}`).className).join()");
+  const load = async (code) => {
+    await c.eval(`load(${JSON.stringify(code)}, 'x')`);
+    await c.sleep(1000);
+    return memory();
+  };
+  const small = await load('#include "f4.h"\nvoid loop(void) {}\n');
+  ok('the memory of a small program', /^Flash3\.\d of 60 KB,RAM11\.\d of 56 KB$/.test(small), small);
+  const big = await load('#include "f4.h"\nint big[15000];\nvoid loop(void) { big[f4_random(15000)]++; }\n');
+  ok('too big for the F4: red', /^Flash\d\.\d of 60 KB,RAM69\.\d of 56 KBbad$/.test(big), big);
+  const wrong = await load('#include "f4.h"\nvoid loop(void) { x }\n');
+  ok('no numbers for a program with a mistake', wrong === 'Flash–,RAM–', wrong);
+  // an example in the place of own code
   await c.eval('load(EXAMPLES[2].code, EXAMPLES[2].name)');
   await c.until("$('status').textContent === 'Running'");
   ok('an example after own code', (await c.text('output')) === 'Loaded: AI prompts.', await c.text('output'));

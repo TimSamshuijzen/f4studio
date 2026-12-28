@@ -48,6 +48,10 @@ class F4 {
       if (!forF4) programs[name] = made;
     }
   }
+  const { made, memory: { flash, ram } } = await compile(examples[0].text, true);
+  check('the linker counts the flash and the RAM', [flash[0], flash[1], ram[0] > flash[0], ram[1]], [made.length, 60 * 1024 - 16, true, 56 * 1024]);
+  const big = await compile('#include "f4.h"\nint big[15000];\nvoid loop(void) { big[f4_random(15000)]++; }\n', true);
+  check('too big for the F4', [big.made, big.memory.ram[0] > 60000, big.memory.flash[0] > 0], [null, true, true]);
   let f4 = new F4(programs['AI coding keys']);
   check('Esc', f4.press(0, 3.5), ['0 41', '0']);
   check('Shift+Tab', f4.press(1, 3.5), ['2 43', '0']);

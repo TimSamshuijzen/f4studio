@@ -122,6 +122,8 @@ The page sends a program to the F4 over WebHID, so this works in Chrome and Edge
 | Flash, 2 KB from 188 KB | the numbers of `f4_save()`, written at most once in 10 seconds and when a program stops |
 | Flash, last 6 KB | the settings of QMK |
 
+Beside the main chip, the simulator shows how much of the 60 KB of flash and of the 56 KB of RAM the program fills. After each build for the simulator, the page also builds the program for the F4, and the linker counts both (`--print-memory-usage`).
+
 A mistake in a program cannot harm the firmware. The program runs in the unprivileged mode of the chip, and the memory protection unit gives it only its own 64 KB of RAM, and the flash to read. When it breaks a rule, divides by zero, or takes longer than half a second in `setup()` or `loop()`, the firmware stops it, releases all keys, and the page tells why.
 
 Any program on the computer that can use the raw HID connection can also send a program to the F4, in the same way as VIA can change the key layout.

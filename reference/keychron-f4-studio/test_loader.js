@@ -112,7 +112,7 @@ class Simulator {
         random ^= random << 5;
         return random;
       },
-      save: (slot, value) => { saved[slot] = value; }, load: (slot) => saved[slot] ?? 0,
+      save: (slot, value) => { saved[slot] = value; this.hasSaved = true; }, load: (slot) => saved[slot] ?? 0,
     } }).exports;
     this.program.start();
   }
@@ -242,7 +242,9 @@ const MISTAKES = [  // name, program, state, bits that CFSR must have, address
         output += await emulator.text();
       }
       check(`${name}: runs`, (await emulator.state()).slice(3, 7), [RUNNING, 0, 0, 0]);
-      check(`${name}: ${other.lines.length} messages`, lines.filter((line) => line !== 'clear'), other.lines);
+      // The F4 writes the numbers of f4_save() to flash, and the first time it erases that sector.
+      const isExtra = (line) => line === 'clear' || (other.hasSaved && line.startsWith('erase'));
+      check(`${name}: ${other.lines.length} messages`, lines.filter((line) => !isExtra(line)), other.lines);
       check(`${name}: ${other.text.length} characters of text`, output, other.text);
       check(`${name}: lights`, await emulator.send('L'), other.light());
     }

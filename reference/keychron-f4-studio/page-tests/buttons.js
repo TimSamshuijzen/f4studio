@@ -47,7 +47,7 @@ test(70, { setup: HID }, async (c) => {
       if (code) await c.eval(code + ';1');
       await c.sleep(30);
       const now = await c.eval(
-        "JSON.stringify([...document.querySelectorAll('.bar button:not(#firmware *), #f4-firmware, #run, #stop, #status, #f4-status, .tabs button, .f4, #boards, #clear, .card, nav > *, #output-copy')].map(b=>{const r=b.getBoundingClientRect();return [b.id||b.className.baseVal,Math.round(r.x*4)/4,Math.round((r.y+scrollY)*4)/4,Math.round(r.width*4)/4,Math.round(r.height*4)/4]}))",
+        "JSON.stringify([...document.querySelectorAll('.bar button:not(#firmware *), #f4-firmware, #run, #stop, #status, #f4-status, .tabs button, .f4, #boards, .memory p, #clear, .card, nav > *, #output-copy')].map(b=>{const r=b.getBoundingClientRect();return [b.id||b.className.baseVal,Math.round(r.x*4)/4,Math.round((r.y+scrollY)*4)/4,Math.round(r.width*4)/4,Math.round(r.height*4)/4]}))",
       );
       first ??= now;
       if (now !== first) {

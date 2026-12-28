@@ -39,13 +39,18 @@
       film.workers.add(this);
       if (film.held) this.w.postMessage({ film: { hold: true } }), this.acks = 1;
     }
-    // an answer of the compiler arrives when its time has come
+    // An answer of the compiler arrives when its time has come. There are two kinds: a program for the simulator, and one for the F4.
     take(e) {
-      if (e.data?.id && e.data.made) film.made = e.data.made.slice();
-      const job = this.jobs?.[0];
-      if (job && film.held && (e.data?.id || e.data?.forF4)) { job.answer = e; job.arrived?.(); } else this.onmessage?.(e);
+      const { id, forF4 = false, made } = e.data ?? {};
+      if (id && !forF4 && made) film.made = made.slice();
+      const job = this.jobs?.find((one) => !one.answer && one.forF4 === forF4);
+      if (job && film.held && (id || forF4)) { job.answer = e; job.arrived?.(); } else this.onmessage?.(e);
     }
-    postMessage(data) { if (film.held && (data?.id || data?.forF4)) (this.jobs ??= []).push({ due: main.now + (data.forF4 ? film.delay.f4 : film.delay.sim) }); this.w.postMessage(data); }
+    postMessage(data) {
+      const forF4 = Boolean(data?.forF4);
+      if (film.held && (data?.id || forF4)) this.jobs = [...this.jobs ?? [], { forF4, due: main.now + (forF4 ? film.delay.f4 : film.delay.sim) }].sort((a, b) => a.due - b.due);
+      this.w.postMessage(data);
+    }
     terminate() { film.workers.delete(this); this.w.terminate(); this.ack?.(); }
     async jobsUntil(t) { while (this.jobs?.[0] && this.jobs[0].due <= t) { const job = this.jobs[0]; if (!job.answer) await new Promise((r) => { job.arrived = r; }); this.jobs.shift(); this.onmessage?.(job.answer); await settle(); } }
     step(ms) { return new Promise((r) => { let left = 1 + (this.acks ?? 0); this.acks = 0; this.ack = () => { if (!--left) { this.ack = null; r(); } }; this.w.postMessage({ film: { hold: true, ms } }); }); }
