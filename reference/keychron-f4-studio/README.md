@@ -61,7 +61,7 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 | `vibe_answers.js` | Four programs that an AI wrote with the prompt of VIBE (`answers/`). |
 | `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `enter`: the Enter key of the F4 must not press a button of the page again. |
 | `unplug.js` | The F4 is unplugged between a question of the page and the answer, also while a program is on its way. |
-| `firmware.js install`, `wrong`, `again`, `look` | The Firmware window, with a made-up bootloader that is as strict as the real one. |
+| `firmware.js install`, `wrong`, `again`, `look` | The Firmware window, with a made-up bootloader that is as strict as the real one. `look` also checks the drawing of the reset button. |
 | `buttons.js` | No button moves or changes its size, in 16 states and at 8 sizes of the window. The bar in Run on F4 and Keep on F4 fits. |
 | `look.js desk`, `phone`, `broken`, `nohid` | Everything fits, a phone with two fingers, no compiler, and a browser without WebHID. |
 | `flood.js` | How busy the page is when a program prints 1000 lines a second. |

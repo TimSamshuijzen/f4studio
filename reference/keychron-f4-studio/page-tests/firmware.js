@@ -332,6 +332,19 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') }, async (c) =
           (await c.eval("$('firmware').scrollWidth <= $('firmware').clientWidth && document.documentElement.scrollWidth <= innerWidth")),
         b,
       );
+      const drawing = await c.eval(`(() => {
+        const svg = document.querySelector('#firmware svg'), { x, y, right, bottom } = svg.getBoundingClientRect();
+        const inside = [...svg.querySelectorAll('circle, text, #clip')].map((one) => one.getBoundingClientRect()).every((one) => one.x >= x && one.y >= y && one.right <= right && one.bottom <= bottom);
+        const words = document.createTreeWalker($('firmware'), NodeFilter.SHOW_TEXT), range = document.createRange(), under = [];
+        while (words.nextNode()) {
+          range.selectNodeContents(words.currentNode);
+          const on = [...range.getClientRects()].some((one) => one.right > x && one.x < right && one.bottom > y && one.y < bottom);
+          if (on && !svg.contains(words.currentNode)) under.push(words.currentNode.data);
+        }
+        return { inside, under };
+      })()`);
+      ok(`${w} x ${h}: the drawing is whole, and not on the words`, drawing.inside && !drawing.under.length, drawing);
+      if (w > 820) ok(`${w} x ${h}: no scrolling`, await c.eval("$('firmware').scrollHeight <= $('firmware').clientHeight"));
       await c.shot(`look-${w}.png`);
     }
     await c.size(1440, 900);
