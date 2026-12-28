@@ -95,6 +95,12 @@ test(80, {}, async (c) => {
       return out;
     })`);
     ok(`${width} px: the words of the flow chart are in their boxes`, !outside.length, outside);
+    const drawings = await c.eval(`[...document.querySelectorAll('.flow use')].map((one) => {
+      const step = one.parentNode.previousElementSibling, box = step.previousElementSibling.getBoundingClientRect(), words = step.getBoundingClientRect();
+      const { left, right, top, bottom, width } = one.getBoundingClientRect();
+      return [step.textContent, width > 60 && left > box.left + 2 && right < box.right - 2 && top > words.bottom && bottom < box.bottom - 2];
+    })`);
+    ok(`${width} px: the toothpick is at both steps where you need it, and fits`, drawings.length === 2 && drawings.every(([step, fits]) => step === 'Start the F4 for new firmware' && fits), drawings);
   }
   await c.click('#about [data-close]');
   ok('Close closes it', !(await isOpen('about')), 0);

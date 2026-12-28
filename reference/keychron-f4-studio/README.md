@@ -57,7 +57,7 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 |---|---|
 | `simulator.js` | The keys of the simulator, the editor, and programs that go wrong. |
 | `start.js` | What the page starts with, and that it stores no code and no idea in the browser. |
-| `vibe.js` | The gallery, About, VIBE, a file that you drop on the page, and Copy in Output. It also checks that the flow chart in About has the same steps as the Firmware window. |
+| `vibe.js` | The gallery, About, VIBE, a file that you drop on the page, and Copy in Output. It also checks that the flow chart in About has the same steps as the Firmware window, and that its words and drawings fit in their boxes. |
 | `vibe_answers.js` | Four programs that an AI wrote with the prompt of VIBE (`answers/`). |
 | `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `enter`: the Enter key of the F4 must not press a button of the page again. |
 | `unplug.js` | The F4 is unplugged between a question of the page and the answer, also while a program is on its way. |
