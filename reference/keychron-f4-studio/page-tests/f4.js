@@ -205,9 +205,9 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         await c.sleep(200);
         ok(
           'and in the Firmware window',
-          await c.eval("$('firmware').open && !$('firmware-steps').classList.contains('done') && location.pathname === '/'"),
+          await c.eval("$('firmware').open && goal === '' && location.pathname === '/'"),
         );
-        await c.click('#firmware-close');
+        await c.click('#firmware-choice [data-close]');
         const before = await c.eval('code');
         ok('the program in the editor is the same', before === (await c.eval("EXAMPLES.find((e) => e.name === 'AI coding keys').code")), before);
       } else if (part === 'run') {
@@ -224,21 +224,38 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
           (await c.text('f4-status')) === 'Not connected' && (await c.eval('mock.asked')) === 1 && !(await c.text('output')).includes('F4:'),
           [await c.text('f4-status'), await c.text('output')],
         );
+        const panel = () => c.eval("[$('f4-status').textContent, $('f4-connect').disabled, $('f4-note').textContent].join(' | ')");
+        ok('it tells what you need', /^Not connected \| false \| .*needs? the Studio firmware.*Keychron Launcher does not work/.test(await panel()), await panel());
         await c.eval("mock.choose = true; mock.name = 'Keychron F4 HE 8K'; mock.plug()");
+        await c.click('#f4-connect');
+        await status('Keychron firmware');
+        ok('Connect, with the firmware of Keychron: only shows that', (await c.eval("!mock.device.opened && !$('firmware').open")) && /\| true \| Works with Keychron Launcher/.test(await panel()), await panel());
         await go();
         await c.until("$('firmware').open");
-        await c.click('#firmware-close');
+        const marks = await c.eval("['has-keychron', 'has-studio'].map((id) => $(id).textContent).join() + ['firmware-to-keychron', 'firmware-to-studio'].map((id) => $(id).disabled)");
+        ok('Run on F4: first the choice', marks === 'On your F4 now,true,false' && (await c.eval("goal === ''")), marks);
+        await c.click('#firmware-choice [data-close]');
         ok(
-          'other firmware: not opened, the firmware window opens',
-          (await c.eval('!mock.device.opened')) && (await c.text('f4-status')) === 'Not connected' && (await c.eval("!$('f4-run').disabled")),
-          0,
+          'other firmware: not opened, and no second question of the browser',
+          (await c.eval('!mock.device.opened && mock.asked === 2')) && (await c.eval("!$('f4-run').disabled && !f4Busy")),
+          await c.eval('mock.asked'),
         );
+        await c.eval('mock.unplug()');
+        ok('unplugged', (await panel()).startsWith('Not connected | false'), await panel());
+        await c.eval('mock.plug()');
+        await status('Keychron firmware');
+        ok('plugged in: seen by itself', true);
+        await c.eval("mock.unplug(); mock.name = 'Keychron F4 HE 8K QMK'; mock.plug()");
+        await status('Other firmware');
+        ok('another firmware', (await panel()).includes('needs the Studio firmware'), await panel());
         console.log('      ', await c.text('output'));
         await c.shot('other.png');
-        await c.eval("mock.name = 'Keychron F4 Studio'; mock.plug(); mock.granted = false");
+        await c.eval("mock.unplug(); mock.granted = false; mock.name = 'Keychron F4 Studio'; mock.plug()");
+        ok('the same F4 with the Studio firmware: the browser does not give it yet', (await panel()).startsWith('Not connected | false'), await panel());
         const t = Date.now();
         await go();
         await status('Running', 15000);
+        ok('the panel says how to go back', /\| true \| Has the Studio firmware.*Keychron Launcher/.test(await panel()), await panel());
         console.log('       the first program runs after', Date.now() - t, 'ms;', await c.eval('mock.filter'));
         ok('runs', (await shown()) === 'Run on F4,Keep on F4,Stop' && (await c.text('output')).startsWith('Runs on the F4'), [
           await shown(),
@@ -266,7 +283,7 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
           await c.text('output'),
         );
         await go('f4-stop');
-        await status('Connected');
+        await status('Ready');
         ok('stopped', (await shown()) === 'Run on F4,Keep on F4', await shown());
         await tell('K');
         ok('normal keys', log.at(-1) === 'normal keys 01', log);
@@ -275,7 +292,7 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         await status('Running');
         await c.sleep(1200);
         await go('f4-stop');
-        await status('Connected');
+        await status('Ready');
       } else if (part === 'wrong') {
         await go();
         await status('Running', 15000);
@@ -326,7 +343,7 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         ok('no connection', true);
         console.log('      ', await c.text('output'), '|', await c.text('f4-status'));
       } else {
-        await status('Connected');
+        await status('Ready');
         ok(
           'an F4 that was chosen before: by itself',
           (await c.eval('mock.asked')) === 0 && (await shown()) === 'Run on F4,Keep on F4',
@@ -347,7 +364,7 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         await output('F4: saved 2');
         ok('kept', (await shown()) === 'Run on F4,Keep on F4,Stop', await shown());
         await go('f4-stop');
-        await status('Connected');
+        await status('Ready');
         await c.until("$('f4-stop').textContent === 'Remove'");
         ok('Remove', true);
         await c.eval('mock.unplug()');
@@ -373,14 +390,14 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         await c.until("$('f4-stop').textContent === 'Remove'");
         await go('f4-stop');
         await c.until("$('f4-stop').disabled");
-        ok('removed', (await c.text('f4-status')) === 'Connected', await c.text('f4-status'));
+        ok('removed', (await c.text('f4-status')) === 'Ready', await c.text('f4-status'));
         await c.eval('mock.unplug()');
         await tell('P');
         await c.sleep(300);
         await c.eval('mock.plug()');
-        await status('Connected');
+        await status('Ready');
         await c.sleep(1500);
-        ok('does not start again', (await c.text('f4-status')) === 'Connected', await c.text('f4-status'));
+        ok('does not start again', (await c.text('f4-status')) === 'Ready', await c.text('f4-status'));
       }
 
       ok('nothing wrong in the emulator', wrong.length === 0, wrong);

@@ -61,12 +61,14 @@
   .status { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; color: var(--quiet); white-space: nowrap; }
   .status::before { content: ""; flex: none; width: 9px; height: 9px; margin: 6px 0 6px 6px; border-radius: 50%; background: #5b6165; }
   .status.busy::before { background: var(--yellow); }
+  .status.ready::before { background: #43d17a; }
+  .status.other::before { background: var(--blue); }
   .status.on::before { background: #43d17a; box-shadow: 0 0 8px #43d17a; }
   .status.bad::before { background: #ff5a4f; }
 
   /* ---- The program: buttons, code, output ---- */
 
-  .program { display: grid; grid-template: auto minmax(0, 1fr) clamp(136px, 21vh, 200px) / minmax(0, 1fr); gap: 11px; min-width: 0; min-height: 0; }
+  .program { display: grid; grid-template: auto minmax(0, 1fr) clamp(186px, 26vh, 240px) / minmax(0, 1fr); gap: 11px; min-width: 0; min-height: 0; }
   .editor, .panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--code); }
   .editor:has(textarea:focus-visible) { border-color: #59778f; }
   .tabs .small, .panel .small { height: 22px; padding: 0 9px; border-radius: 6px; font-size: 12px; box-shadow: inset 0 1px 0 #ffffff24, inset 0 0 0 1px #ffffff0d, 0 1.5px 0 #0e1011; }
@@ -84,9 +86,10 @@
   .panel header, .try > header { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--desk-low); font-size: 13px; }
   .panel h2, .try > header h2 { font-size: 13px; font-weight: 600; white-space: nowrap; }
   #f4-bar { flex: none; width: clamp(272px, 24vw, 350px); }
+  #f4-note { flex: none; height: calc(2 * 1.4em); margin: 9px 12px 0; color: #c3c7c8; font-size: 12.5px; line-height: 1.4; }  /* room for the longest text */
   #f4-bar .bar { flex: 1; display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 11px 10px; padding: 7px 12px 10px; }
-  #f4-bar .button { position: relative; height: clamp(38px, 5.8vh, 46px); padding: 0 6px; font-size: 15px; }
-  #f4-bar .button svg { width: 18px; height: 18px; }
+  #f4-bar .bar .button { position: relative; height: clamp(38px, 5.8vh, 46px); padding: 0 6px; font-size: 15px; }
+  #f4-bar .bar .button svg { width: 18px; height: 18px; }
 
   /* In the button that you clicked: how far the program is on its way to the F4. --done: 0 to 1 */
   .progress { --done: 0; position: absolute; inset: auto 10px 5px; height: 4px; border-radius: 2px; background: #00000026; color: #1f9d50; }
@@ -300,23 +303,42 @@
 
   /* ---- The firmware of the F4 ---- */
 
-  #firmware { width: 740px; padding: 20px 22px; }
-  #firmware h2 { font-size: 17px; }
-  #firmware p { margin: 10px 0 0; }
-  #firmware ol { margin: 12px 0 0; padding-left: 20px; }
+  #firmware { width: 740px; padding: 18px 22px 20px; }
+  #firmware h2 { font-size: 17px; outline: none; }
+  #firmware p { margin: 8px 0 0; }
+  #firmware-screens { display: grid; grid-template-columns: minmax(0, 1fr); }  /* the two screens are in the same place, so the window keeps its size */
+  #firmware-screens > * { grid-area: 1 / 1; display: flex; flex-direction: column; }
+  #firmware-screens > .off { visibility: hidden; }
+  #firmware .bar { flex-wrap: wrap; align-items: center; gap: 11px 8px; margin-top: auto; padding-top: 14px; }
+
+  /* What you can do with the one firmware and with the other */
+  #firmware table { width: 100%; margin-top: 18px; border-spacing: 0; table-layout: fixed; }
+  #firmware :is(td, th) { padding: 12px; border-top: 1px solid #454c50; font-weight: 400; text-align: left; vertical-align: top; }
+  #firmware tr > :first-child { width: 166px; padding-left: 0; color: var(--quiet); }
+  #firmware thead > tr > * { padding-top: 0; border: 0; font-size: 15px; font-weight: 600; }
+  #firmware small { display: block; height: 20px; color: var(--blue); font-size: 12.5px; font-weight: 400; }
+  #firmware .yes { color: var(--green); font-weight: 600; }
+  #firmware .no { color: var(--yellow); font-weight: 600; }
+  #firmware td .button { width: 100%; padding: 0 6px; }
+  #firmware tr:last-child > td { padding-bottom: 15px; }
+  #firmware #firmware-first { flex: 1; margin: 0 20px 0 0; }
+  #firmware-choice .bar { align-items: flex-end; border-top: 1px solid #454c50; }
+
+  /* The steps. The step of now is bright */
+  #firmware-steps { display: flow-root; }
+  #firmware [data-step] { opacity: .5; transition: opacity .2s; }
+  #firmware .now { opacity: 1; }
+  #firmware ol { margin: 6px 0 0; padding-left: 20px; }
   #firmware li { margin-top: 8px; padding-left: 4px; }
   #firmware li::marker { color: var(--quiet); font-weight: 600; }
   #firmware li b { display: block; font-weight: 600; }
   #firmware svg { float: right; width: 208px; height: 232px; margin: 14px 0 0 26px; }
   #firmware text { fill: var(--text); font-size: 13px; font-weight: 600; }
-  #firmware-steps { display: flow-root; transition: opacity .2s; }
-  #firmware-steps.done { opacity: .45; }
-  #firmware #firmware-text { min-height: 6em; margin-top: 14px; padding-top: 12px; border-top: 1px solid #454c50; }  /* room for the longest text */
+  #firmware #firmware-text { min-height: calc(4 * 1.45em + 12px); margin-top: 12px; padding-top: 11px; border-top: 1px solid #454c50; }  /* room for the longest text */
   #firmware-text.bad { color: var(--red); }
-  #firmware progress { display: block; width: 100%; height: 8px; margin-top: 8px; accent-color: #43d17a; }
+  #firmware progress { display: block; width: 100%; height: 8px; margin-top: 6px; accent-color: #43d17a; }
   #firmware .idle { visibility: hidden; }
-  #firmware .bar { flex-wrap: wrap; gap: 11px 8px; margin-top: 16px; }
-  #firmware-close { margin-left: auto; }
+  #firmware-back { margin-left: auto; }
 
   @media (max-width: 1080px) { .words { display: none; } }  /* only the icon */
   @media (max-width: 1000px) {
@@ -353,7 +375,11 @@
     .idea:first-child { grid-column: 1 / -1; grid-template-columns: auto auto; justify-content: center; gap: 10px; }
     #vibe-idea { min-height: 168px; }
     #vibe-prompt { height: 168px; }
+    #firmware { padding: 16px 14px; }
+    #firmware-screens > .off { display: none; }
     #firmware svg { float: none; display: block; margin: 14px auto 0; }
+    #firmware tr > :first-child { width: 26%; }
+    #firmware :is(td, th) { padding: 9px 5px; font-size: 13px; }
     .steps { grid-template-columns: minmax(0, 1fr); }
     .steps li:nth-child(even)::before { display: none; }
     .steps .button { width: 100%; }
@@ -408,12 +434,13 @@
     </div>
     <div class="below">
       <section class="panel" id="f4-bar" aria-label="Your F4" hidden>
-        <header><h2>Your F4</h2><span id="f4-status" class="status" role="status">Not connected</span></header>
+        <header><h2>Your F4</h2><span id="f4-status" class="status" role="status">Not connected</span><button id="f4-connect" class="button small" title="Choose your F4 in the list of the browser, to see which firmware it has. This changes nothing on it">Connect</button></header>
+        <p id="f4-note"></p>
         <div class="bar">
           <button id="f4-run" class="button main" title="Compile the program and run it on your F4, until you stop it or unplug the F4"><svg class="go"><use href="#i-run"/></svg>Run on F4</button>
           <button id="f4-keep" class="button" title="Run the program on your F4, and start it each time you plug in the F4"><svg class="keep"><use href="#i-keep"/></svg>Keep on F4</button>
           <button id="f4-stop" class="button" disabled><svg class="halt"><use href="#i-stop"/></svg><span>Stop</span></button>
-          <button id="f4-firmware" class="button" title="Install the Studio firmware on an F4, or put back the firmware that it had"><svg><use href="#i-chip"/></svg>Firmware</button>
+          <button id="f4-firmware" class="button" title="Choose which firmware is on your F4: Keychron’s, or the Studio firmware for your programs"><svg><use href="#i-chip"/></svg>Firmware</button>
         </div>
       </section>
       <section class="panel result" aria-label="Output">
@@ -529,7 +556,9 @@ void loop(void) { }   // 1000 times a second</pre>
 
     <h3>On your real F4</h3>
     <ul>
-      <li>You need Chrome or Edge on a computer, and the Studio firmware on the F4. The Firmware button installs it, at your own risk. It first saves a copy of everything on the F4, so that you can go back.</li>
+      <li>You need Chrome or Edge on a computer. Connect shows which firmware your F4 has, and changes nothing on it.</li>
+      <li>An F4 has one firmware at a time. Keychron’s own firmware works with Keychron Launcher, but cannot run your programs. The Studio firmware runs your programs, but Keychron Launcher does not work with it.</li>
+      <li>The Firmware button installs the Studio firmware, at your own risk. Before that, you save a copy of everything on the F4. Keep that file: with it, the same button puts Keychron’s firmware and your settings back.</li>
       <li>Run on F4 starts your program, until you stop it or unplug the F4.</li>
       <li>Keep on F4 also starts it each time you plug in the F4, on any computer. To skip it once, hold the front right key while you plug in the F4.</li>
       <li>All this was tested on one F4 HE 8K, with Chrome on Windows 11. It was not tested on macOS or Linux.</li>
@@ -578,49 +607,76 @@ My idea: <mark id="vibe-mark"></mark>
   </div>
 </dialog>
 
-<!-- FIRMWARE -->
+<!-- FIRMWARE: first what each firmware means for you, and then the steps -->
 <dialog id="firmware" aria-labelledby="firmware-title">
-  <h2 id="firmware-title">Firmware of the F4</h2>
-  <div id="firmware-steps">
-    <p>To run your programs, an F4 HE 8K needs the Studio firmware, in place of Keychron’s own. It is not made by Keychron. This page first saves a copy of everything that is on the F4, so that you can go back.</p>
-    <!-- the F4 from above, simpler than in the simulator -->
-    <svg viewBox="0 0 208 232" role="img" aria-label="First push the button in the hole between the two front keys with a paper clip, and hold it. Then plug the cable into the back of the F4.">
-      <path d="M61 0v14" stroke="#aeb3b5" stroke-width="9"/>
-      <rect x="52" y="36" width="18" height="14" rx="3" fill="#8b9194"/>
-      <rect x="45" y="10" width="32" height="28" rx="5" fill="#e3e1dd"/>
-      <rect x="1" y="66" width="120" height="134" rx="13" fill="#b9b6b2"/>
-      <rect x="1" y="62" width="120" height="124" rx="13" fill="#fbfaf8"/>
-      <rect x="8" y="69" width="106" height="109" rx="6" fill="#4b5053"/>
-      <rect x="10" y="71" width="47" height="48.5" rx="4" fill="#d9d7d3"/><rect x="16" y="73" width="35" height="38" rx="4" fill="#f1efec"/>
-      <rect x="65" y="71" width="47" height="48.5" rx="4" fill="#d9d7d3"/><rect x="71" y="73" width="35" height="38" rx="4" fill="#f1efec"/>
-      <rect x="10" y="127.5" width="47" height="48.5" rx="4" fill="#d9d7d3"/><rect x="16" y="129.5" width="35" height="38" rx="4" fill="#f1efec"/>
-      <rect x="65" y="127.5" width="47" height="48.5" rx="4" fill="#d9d7d3"/><rect x="71" y="129.5" width="35" height="38" rx="4" fill="#f1efec"/>
-      <circle cx="61" cy="150" r="3.2" fill="#0d0e0f"/>
-      <g transform="translate(61 150) rotate(33)" fill="none" stroke="#5f666a" stroke-width="4.4" stroke-linecap="round">
-        <path d="M0 0l62 8" stroke="#0003" stroke-width="4"/>
-        <path id="clip" d="M0 0h112a8.5 8.5 0 0 1 0 17H78a6 6 0 0 1 0-12h28"/>
-        <use href="#clip" stroke="#dfe3e5" stroke-width="2.4"/>
-      </g>
-      <g fill="none" stroke="var(--yellow)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="61" cy="150" r="10"/>
-        <path d="M91 16v30m-7-7l7 7 7-7"/>
-      </g>
-      <text x="132" y="124">First push<tspan x="132" dy="17">the button</tspan><tspan x="132" dy="17">and hold it</tspan></text>
-      <text x="106" y="35">Then plug it in</text>
-    </svg>
-    <ol>
-      <li><b>Start the F4 for new firmware</b> Unplug it. Push the small button in the hole between the two front keys, and hold it while you plug in the F4. The keys do not work now: that is right. With the Studio firmware, you can hold the back left key in place of the button.</li>
-      <li id="firmware-driver"><b>The first time, give Windows a driver for it</b> Open <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a> and choose “DFU in FS Mode”, with the USB ID 2E3C DF11. If you see another ID, go back to step 1. Choose the driver WinUSB, and click Install Driver.</li>
-      <li><b>Choose the F4</b> In the list of the browser, it is also called “DFU in FS Mode”. This only reads the F4.</li>
-    </ol>
-  </div>
-  <p id="firmware-text" role="status"></p>
-  <progress id="firmware-progress" class="idle" aria-label="Progress"></progress>
-  <div class="bar">
-    <button id="firmware-choose" class="button main">Choose the F4</button>
-    <button id="firmware-install" class="button main">Install the Studio firmware</button>
-    <button id="firmware-restore" class="button" title="Choose a copy that this page saved, and put it on the F4">Put back a copy</button>
-    <button id="firmware-close" class="button">Close</button>
+  <h2 id="firmware-title" tabindex="-1" autofocus></h2>
+  <div id="firmware-screens">
+    <div id="firmware-choice">
+      <p>An F4 has one firmware at a time. You can first try your programs in the simulator, without an F4.</p>
+      <table>
+        <thead><tr><td></td><th scope="col">Keychron’s firmware<small id="has-keychron"></small></th><th scope="col">Studio firmware<small id="has-studio"></small></th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Keychron Launcher</th><td class="yes">Works</td><td class="no">Does not work</td></tr>
+          <tr><th scope="row">Your programs</th><td class="no">Do not work</td><td class="yes">Work</td></tr>
+          <tr><th scope="row">What the keys do</th><td>What you set in Keychron Launcher</td><td>What your program does. Without a program: Esc, Shift&nbsp;+&nbsp;Tab, Windows&nbsp;+&nbsp;H and Enter</td></tr>
+          <tr><th scope="row">Made by</th><td>Keychron</td><td>F4 Studio, not Keychron. Tested on one F4. You use it at your own risk.</td></tr>
+          <tr><td></td><td><button id="firmware-to-keychron" class="button">Go back to this…</button></td><td><button id="firmware-to-studio" class="button main">Install this…</button></td></tr>
+        </tbody>
+      </table>
+      <div class="bar">
+        <p id="firmware-first">Before you install, you save a copy of what is on your F4, with your Launcher settings. With that file, you can go back. You need a paper clip and a few minutes.</p>
+        <button class="button" data-close>Close</button>
+      </div>
+    </div>
+    <div id="firmware-work" class="off">
+      <div id="firmware-steps">
+        <!-- the F4 from above, simpler than in the simulator -->
+        <svg data-step="choose" viewBox="0 0 208 232" role="img" aria-label="First push the button in the hole between the two front keys with a paper clip, and hold it. Then plug the cable into the back of the F4.">
+          <path d="M61 0v14" stroke="#aeb3b5" stroke-width="9"/>
+          <rect x="52" y="36" width="18" height="14" rx="3" fill="#8b9194"/>
+          <rect x="45" y="10" width="32" height="28" rx="5" fill="#e3e1dd"/>
+          <rect x="1" y="66" width="120" height="134" rx="13" fill="#b9b6b2"/>
+          <rect x="1" y="62" width="120" height="124" rx="13" fill="#fbfaf8"/>
+          <rect x="8" y="69" width="106" height="109" rx="6" fill="#4b5053"/>
+          <rect x="10" y="71" width="47" height="48.5" rx="4" fill="#d9d7d3"/><rect x="16" y="73" width="35" height="38" rx="4" fill="#f1efec"/>
+          <rect x="65" y="71" width="47" height="48.5" rx="4" fill="#d9d7d3"/><rect x="71" y="73" width="35" height="38" rx="4" fill="#f1efec"/>
+          <rect x="10" y="127.5" width="47" height="48.5" rx="4" fill="#d9d7d3"/><rect x="16" y="129.5" width="35" height="38" rx="4" fill="#f1efec"/>
+          <rect x="65" y="127.5" width="47" height="48.5" rx="4" fill="#d9d7d3"/><rect x="71" y="129.5" width="35" height="38" rx="4" fill="#f1efec"/>
+          <circle cx="61" cy="150" r="3.2" fill="#0d0e0f"/>
+          <g transform="translate(61 150) rotate(33)" fill="none" stroke="#5f666a" stroke-width="4.4" stroke-linecap="round">
+            <path d="M0 0l62 8" stroke="#0003" stroke-width="4"/>
+            <path id="clip" d="M0 0h112a8.5 8.5 0 0 1 0 17H78a6 6 0 0 1 0-12h28"/>
+            <use href="#clip" stroke="#dfe3e5" stroke-width="2.4"/>
+          </g>
+          <g fill="none" stroke="var(--yellow)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="61" cy="150" r="10"/>
+            <path d="M91 16v30m-7-7l7 7 7-7"/>
+          </g>
+          <text x="132" y="124">First push<tspan x="132" dy="17">the button</tspan><tspan x="132" dy="17">and hold it</tspan></text>
+          <text x="106" y="35">Then plug it in</text>
+        </svg>
+        <ol>
+          <li data-goal="keychron" data-step="copy" hidden><b>Choose your copy</b> The file that you saved before you installed the Studio firmware, for example f4-keychron-firmware-2026-12-28.bin.</li>
+          <li data-step="choose"><b>Start the F4 for new firmware</b> Unplug it. Push the small button in the hole between the two front keys<span data-goal="keychron" hidden> (or, with the Studio firmware, the back left key)</span>, and hold it while you plug in the F4. The keys do not work now: that is right.</li>
+          <li data-step="choose" id="firmware-driver"><b>The first time, give Windows a driver for it</b> Open <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a> and choose “DFU in FS Mode”, with the USB ID 2E3C DF11. If you see another ID, start the F4 again as above. Choose the driver WinUSB, and click Install Driver.</li>
+          <li data-step="choose"><b>Choose the F4</b> In the list of the browser, it is also called “DFU in FS Mode”. This only reads the F4.</li>
+          <li data-goal="studio" data-step="save"><b>Save the copy</b> You choose the place. The page then reads the file again, to see that it is good.</li>
+          <li data-goal="studio" data-step="install"><b>Install the Studio firmware</b> Do not unplug the F4 until it is done.</li>
+          <li data-goal="keychron" data-step="put" hidden><b>Put the copy on the F4</b> Do not unplug the F4 until it is done.</li>
+        </ol>
+      </div>
+      <p id="firmware-text" role="status"></p>
+      <progress id="firmware-progress" class="idle" aria-label="Progress"></progress>
+      <div class="bar">
+        <button id="firmware-copy" class="button" data-goal="keychron" hidden>Choose your copy</button>
+        <button id="firmware-choose" class="button">Choose the F4</button>
+        <button id="firmware-save" class="button" data-goal="studio">Save the copy</button>
+        <button id="firmware-install" class="button" data-goal="studio">Install</button>
+        <button id="firmware-put" class="button" data-goal="keychron" hidden>Put the copy on the F4</button>
+        <button id="firmware-back" class="button">Back</button>
+        <button id="firmware-close" class="button">Close</button>
+      </div>
+    </div>
   </div>
   <input id="firmware-file" type="file" accept=".bin" hidden>
 </dialog>
@@ -2710,10 +2766,12 @@ $('clear').onclick = () => {
 // The commands of the firmware: see f4_loader.c. A message is 32 bytes: 0xF4, the command, and the rest.
 const [STATUS, BEGIN, DATA, START, STOP, FORGET, TEXT] = [1, 2, 3, 4, 5, 6, 7];
 const F4_NAME = 'Keychron F4 Studio';  // with this name, the F4 has the firmware that runs programs
+const KEYCHRON_NAME = 'Keychron F4 HE 8K';  // and with this one, it has Keychron's own firmware
 const VERSION = 1;
 const [STOPPED, RUNNING, CRASHED, HANGS] = [0, 1, 2, 3];
 
 let f4 = null;             // the connection
+let f4Other = null;        // or an F4 with other firmware, which cannot run programs
 let f4State = STOPPED;
 let f4Keeps = false;       // a program starts when the F4 is plugged in
 let f4Busy = false;        // a program is on its way to the F4
@@ -2743,14 +2801,33 @@ function askF4(command, bytes, time = 2000) {
   });
 }
 
+// The firmware that is on the F4, as far as the page can see: only an F4 that you chose.
+const firmwareOfF4 = () => (f4 ? 'studio' : !f4Other ? '' : f4Other.productName === KEYCHRON_NAME ? 'keychron' : 'other');
+const F4_NOTES = {
+  '': 'Programs need the Studio firmware. Keychron Launcher does not work with it.',
+  keychron: 'Works with Keychron Launcher. To run programs, this F4 needs the Studio firmware.',
+  other: 'To run programs, this F4 needs the Studio firmware.',
+  studio: 'Has the Studio firmware. To use Keychron Launcher again, click Firmware.',
+};
+
 function showF4(text, kind = '') {
+  const firmware = firmwareOfF4();
   $('f4-status').textContent = text;
   $('f4-status').className = `status ${kind}`;
+  $('f4-note').textContent = F4_NOTES[firmware];
+  $('f4-connect').disabled = firmware !== '';
+  for (const name of ['keychron', 'studio']) {  // in the Firmware window
+    $(`has-${name}`).textContent = firmware === name ? 'On your F4 now' : '';
+    $(`firmware-to-${name}`).disabled = firmware === name;
+  }
   const canRemove = f4 && f4State !== RUNNING && f4Keeps;
   $('f4-stop').disabled = !f4 || (f4State !== RUNNING && !f4Keeps);
   $('f4-stop').lastChild.textContent = canRemove ? 'Remove' : 'Stop';
   $('f4-stop').title = canRemove ? 'Take the kept program off the F4' : 'Stop the program on the F4: the normal keys come back';
 }
+
+// Without an F4 that runs programs.
+const showNoF4 = () => showF4({ '': 'Not connected', keychron: 'Keychron firmware', other: 'Other firmware' }[firmwareOfF4()], f4Other ? 'other' : '');
 
 async function openF4(device) {
   await device.open();
@@ -2779,7 +2856,7 @@ function followF4(status) {
   f4Keeps = Boolean(status[4]);
   if (before === RUNNING && f4State === CRASHED) print(`F4: the program stopped: ${explainCrash(status)}.`, 'error');
   if (before === RUNNING && f4State === HANGS) print('F4: the program stopped: setup() or loop() does not return.', 'error');
-  if (!f4Busy) showF4(['Connected', 'Running', 'Stopped', 'Stopped'][f4State], ['', 'on', 'bad', 'bad'][f4State]);
+  if (!f4Busy) showF4(['Ready', 'Running', 'Stopped', 'Stopped'][f4State], ['ready', 'on', 'bad', 'bad'][f4State]);
 }
 
 const showNoAnswer = () => { if (f4) showF4('No answer', 'bad'); };
@@ -2839,17 +2916,32 @@ async function sendProgram(program, keep, bar) {
   return askF4(START, [0, 0, ...words(program.length, crc32(program)), keep ? 1 : 0], 15000);
 }
 
+// Connects an F4 that you chose. With other firmware, the page only shows that.
+async function useF4(device) {
+  if (device.productName === F4_NAME) {
+    f4Other = null;
+    return openF4(device);
+  }
+  f4Other = device;
+  showNoF4();
+}
+
+// Lets you choose an F4 in the list of the browser.
+async function chooseF4() {
+  const device = (await navigator.hid.requestDevice({ filters: [{ vendorId: 0x3434, productId: 0x0464, usagePage: 0xFF60, usage: 0x61 }] })).find(isLink);
+  if (device) await useF4(device);
+}
+
+$('f4-connect').onclick = () => chooseF4().catch((error) => print(`F4: ${error.message}.`, 'error'));
+
 async function runOnF4(keep) {
   if (f4Busy) return;
   f4Busy = true;
   let bar;
   try {
-    if (!f4) {
-      const device = (await navigator.hid.requestDevice({ filters: [{ vendorId: 0x3434, productId: 0x0464, usagePage: 0xFF60, usage: 0x61 }] })).find(isLink);
-      if (!device) return;
-      if (device.productName !== F4_NAME) return $('f4-firmware').click();  // it cannot run programs yet
-      await openF4(device);
-    }
+    if (!f4 && !f4Other) await chooseF4();
+    if (f4Other) openFirmware();  // it cannot run programs yet
+    if (!f4) return;
     showF4('Compiling…', 'busy');
     bar = startBar($(keep ? 'f4-keep' : 'f4-run'));
     bar.show(.4);
@@ -2878,7 +2970,7 @@ async function runOnF4(keep) {
     f4Busy = false;
     bar?.end();
     if (f4) inTurn(lookAtF4).catch(showNoAnswer);
-    else showF4('Not connected');
+    else showNoF4();
   }
 }
 
@@ -2899,10 +2991,12 @@ function dropFocus({ detail, target }) {
 addEventListener('click', dropFocus, true);
 addEventListener('click', dropFocus);
 
-// An F4 that you chose before connects by itself.
+// An F4 that you chose before connects by itself. The browser knows an F4 by its serial number, and that is another one
+// with the other firmware. So you choose the same F4 once with each firmware.
 async function findF4() {
-  const device = (await navigator.hid.getDevices()).find((one) => isLink(one) && one.productName === F4_NAME);
-  if (device && !f4) await openF4(device);
+  const devices = (await navigator.hid.getDevices()).filter(isLink);
+  const device = devices.find((one) => one.productName === F4_NAME) ?? devices[0];
+  if (device && !f4) await useF4(device);
 }
 
 // ---- The firmware of the F4, over WebUSB ----
@@ -3040,70 +3134,136 @@ const F4_ID = '3434:0464';
 const keepsProgram = (flash) => new DataView(flash.buffer).getUint32(0x20000, true) === 0x4B503446;  // see f4_loader.c
 const firmwareName = (flash) => /Keychron F4[\w ]*/.exec(new TextDecoder('utf-16le').decode(flash))?.[0];
 
+const called = (name) => ({ [F4_NAME]: 'the Studio firmware', [KEYCHRON_NAME]: 'Keychron’s firmware' }[name] ?? `the firmware “${name ?? 'without a name'}”`);
+const same = (one, other) => one.length === other.length && one.every((byte, at) => byte === other[at]);
+
+let goal = '';          // the firmware that you want: 'studio', 'keychron', or '' when you did not choose yet
 let bootloader = null;  // the F4 that you chose
 let onF4 = null;        // everything that is on it: 256 KB
-let copyName = '';      // the file with the last copy
+let copyName = '';      // the file that you saved it in
+let copy = null;        // to go back: the file that you chose. It has a name and a flash
 let writing = false;
 
-// Shows one state of the window: a text, the buttons that you can use, and how far the work is.
-function showFirmware(text, { buttons = [], progress, bad = false, steps = false } = {}) {
-  $('firmware-steps').classList.toggle('done', !steps);
+// Shows the first screen of the window, or the steps to one firmware.
+function showGoal(wanted) {
+  goal = wanted;
+  copy = null;
+  $('firmware-title').textContent = { studio: 'Install the Studio firmware', keychron: 'Go back to Keychron’s firmware' }[goal] ?? 'Which firmware do you want on your F4?';
+  $('firmware-choice').classList.toggle('off', goal !== '');
+  $('firmware-work').classList.toggle('off', goal === '');
+  if (goal) {
+    for (const part of document.querySelectorAll('#firmware [data-goal]')) part.hidden = part.dataset.goal !== goal;
+    startWork();
+  }
+  $('firmware').scrollTop = 0;
+  $('firmware-title').focus();  // the button that you clicked is not there now
+}
+
+// Shows one state of the work: the step of now, a text, the buttons that you can use, and how far the work is.
+function showWork(step, text, { buttons = [step, 'back', 'close'], progress, bad = false } = {}) {
+  for (const part of document.querySelectorAll('#firmware [data-step]')) part.classList.toggle('now', part.dataset.step === step);
   $('firmware-text').textContent = text;
   $('firmware-text').className = bad ? 'bad' : '';
   $('firmware-progress').classList.toggle('idle', progress === undefined);
   if (progress !== undefined) $('firmware-progress').value = progress;
-  for (const name of ['choose', 'install', 'restore', 'close']) $(`firmware-${name}`).disabled = !buttons.includes(name);
+  for (const name of ['copy', 'choose', 'save', 'install', 'put', 'back', 'close']) {
+    $(`firmware-${name}`).disabled = !buttons.includes(name);
+    $(`firmware-${name}`).classList.toggle('main', name === step);
+  }
 }
-const firmwareStart = (text = '', bad = false) => showFirmware(text, { steps: true, bad, buttons: ['choose', 'close'] });
+const showProgress = (step, text, progress) => showWork(step, text, { progress, buttons: [] });
+const startWork = (text = '', bad = false) => (goal === 'keychron' && !copy ? showWork('copy', text, { bad }) : showWork('choose', text, { bad, buttons: ['copy', 'choose', 'back', 'close'] }));
 
-// Does a part of the work. After an error, you start again with the steps.
+function letGo() {
+  bootloader?.device.close().catch(() => {});
+  bootloader = null;
+}
+
+// Does a part of the work. After an error, you start the F4 again.
 async function firmwareWork(work) {
   try { await work(); } catch (error) {
-    await bootloader?.device.close().catch(() => {});
-    bootloader = null;
+    letGo();
+    const good = store.get('good-copy');
     const reason = error instanceof DOMException ? 'The connection with the F4 stopped' : error.message;
-    firmwareStart(`${reason}. ${writing ? 'The firmware on the F4 is not complete now. Start again with step 1. Your copy is still good' : 'Nothing on the F4 was changed'}.`, true);
+    startWork(`${reason}. ${writing ? `The firmware on the F4 is not complete now. Start the F4 again with the button in the hole, and go on from there.${good ? ` Your copy is still good: ${good}` : ''}` : 'Nothing on the F4 was changed'}.`, true);
   }
   writing = false;
 }
+
+// To go back: the copy comes first, because without it there is nothing to put on the F4.
+$('firmware-copy').onclick = () => $('firmware-file').click();
+$('firmware-file').onchange = async () => {
+  const [file] = $('firmware-file').files;
+  if (!file) return;
+  const flash = new Uint8Array(await file.arrayBuffer().catch(() => new ArrayBuffer(0)));
+  $('firmware-file').value = '';
+  const name = firmwareName(flash);
+  const wrong = flash.length !== FLASH_SIZE || !usbIds(flash).includes(F4_ID) ? 'is not a copy of an F4 HE 8K. Such a file has 262,144 bytes, and firmware for the F4'
+    : name === F4_NAME ? 'has the Studio firmware. Choose the copy from before you installed that' : '';
+  copy = wrong ? null : { name: file.name, flash };
+  if (wrong) startWork(`${file.name} ${wrong}.`, true);
+  else if (file.name.includes('incomplete')) startWork(`Careful: ${file.name} is from after an installation that did not finish. Only use it when you have no other copy.`, true);
+  else startWork(`Good: ${file.name} has ${called(name)}, and the settings of that moment. Now start the F4 for new firmware.`);
+};
 
 $('firmware-choose').onclick = () => firmwareWork(async () => {
   let device;
   try { device = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x2E3C, productId: 0xDF11 }] }); } catch { return; }  // nothing chosen
   const chosen = bootloader = new Bootloader(device);
-  showFirmware('Reading the F4…', { progress: 0 });
+  showProgress('choose', 'Reading the F4…', 0);
   try { await chosen.open(); } catch (error) {
     if (!(error instanceof DOMException)) throw error;
-    throw new Error(isWindows ? 'Windows has no driver for it yet: do step 2, and choose the F4 again'
+    throw new Error(isWindows ? 'Windows has no driver for it yet: do the step with Zadig, and choose the F4 again'
       : `The browser cannot open it: ${error.message.replace(/\.$/, '')}${/Linux/.test(navigator.userAgent) ? '. Linux needs a udev rule for the USB device 2e3c:df11' : ''}`);
   }
-  onF4 = await chosen.read((progress) => showFirmware('Reading the F4…', { progress }));
-  const ids = usbIds(onF4);
+  onF4 = await chosen.read((progress) => showProgress('choose', 'Reading the F4…', progress));
+  copyName = '';
+  const ids = usbIds(onF4), name = firmwareName(onF4);
   if (ids.length && !ids.includes(F4_ID)) throw new Error(`This is not an F4 HE 8K, but another keyboard with the same chip (${ids[0]})`);
-  const now = new Date();
-  copyName = `f4-copy-${new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.bin`;
-  saveFile(copyName, onF4);
-  const about = ids.length ? `This F4 has the firmware “${firmwareName(onF4) ?? 'without a name'}”.` : 'There is no complete firmware on it, so the page cannot see what it is. Only go on if this is an F4 HE 8K.';
   const good = store.get('good-copy');  // from before a write that did not finish
-  const copy = good && good !== copyName ? `The last time did not finish. To go back, use the copy from before that: ${good}. What is on the F4 now is saved as ${copyName}.`
-    : !ids.length ? `What is on it now is saved as ${copyName}.`
-    : `A copy is in your downloads: ${copyName}. Keep it: with that file, you can go back.`;
-  showFirmware(`${about} ${copy}`, { buttons: ['install', 'restore', 'close'] });
+  const about = good ? 'The last time did not finish.' : ids.length ? `This F4 has ${called(name)}.`
+    : 'There is no complete firmware on this F4, so the page cannot see what it is. Only go on if this is an F4 HE 8K.';
+  if (goal === 'keychron') showWork('put', `${about} ${keepsProgram(onF4) ? 'The program that you kept on it goes away. ' : ''}You can now put ${copy.name} on it.`);
+  else if (good) showWork('install', `${about} Your copy from before that is still good: ${good}. If this is another F4, first save a copy of this one too.`, { buttons: ['save', 'install', 'back', 'close'] });
+  else if (ids.length && name === F4_NAME) showWork('install', 'This F4 already has the Studio firmware, so it needs no copy. You can install it again.');
+  else showWork('save', `${about} Now save a copy of it. Without that file, you cannot go back.`);
 });
 
+// Saves what is on the F4, and reads the file again: the way back must be good before anything on the F4 changes.
+$('firmware-save').onclick = async () => {
+  const kind = store.get('good-copy') || !usbIds(onF4).length ? 'incomplete' : firmwareName(onF4) === KEYCHRON_NAME ? 'keychron' : 'other';
+  const now = new Date();
+  const day = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  let file;
+  try {
+    if (!window.showSaveFilePicker) throw new Error('This browser cannot save the copy: use Chrome or Edge');
+    file = await showSaveFilePicker({ suggestedName: `f4-${kind}-firmware-${day}.bin`, types: [{ description: 'Copy of an F4', accept: { 'application/octet-stream': ['.bin'] } }] });
+    const writer = await file.createWritable();
+    await writer.write(onF4);
+    await writer.close();
+    if (!same(new Uint8Array(await (await file.getFile()).arrayBuffer()), onF4)) throw new Error('The file is not the same as what is on the F4');
+  } catch (error) {
+    if (bootloader && (file || error.name !== 'AbortError')) showWork('save', `The copy is not saved. ${error.message.replace(/\.$/, '')}. Try it again, or choose another place.`, { bad: true });
+    return;  // without a file: you closed the window of the browser
+  }
+  if (!bootloader) return;  // unplugged
+  copyName = file.name;
+  const good = store.get('good-copy');
+  showWork('install', `The copy is good: ${copyName}. ${good ? `Your copy from the last time is ${good}: keep both files` : 'Keep that file: with it, you can go back'}. You can now install the Studio firmware.`);
+};
+
 // Makes the flash equal to `wanted`: writes only the sectors that are different, and then reads everything again.
-// It gives the number of sectors that were different.
-async function writeFlash(wanted) {
+// It gives the number of sectors that were different. goodCopy: the file to use when this does not finish.
+async function writeFlash(wanted, step, goodCopy) {
   const sectors = [];
-  for (let at = 0; at < FLASH_SIZE; at += SECTOR) if (wanted.subarray(at, at + SECTOR).some((byte, index) => byte !== onF4[at + index])) sectors.push(at);
+  for (let at = 0; at < FLASH_SIZE; at += SECTOR) if (!same(wanted.subarray(at, at + SECTOR), onF4.subarray(at, at + SECTOR))) sectors.push(at);
   writing = true;
-  if (!store.get('good-copy')) store.set('good-copy', copyName);
+  store.set('good-copy', goodCopy);
   for (const [index, at] of sectors.entries()) {
-    showFirmware('Writing. Do not unplug the F4…', { progress: index / sectors.length });
+    showProgress(step, 'Writing. Do not unplug the F4…', index / sectors.length);
     await bootloader.write(at, wanted.subarray(at, at + SECTOR));
   }
-  const now = await bootloader.read((progress) => showFirmware('Checking…', { progress }));
-  if (now.some((byte, at) => byte !== wanted[at])) throw new Error('The F4 does not have exactly what was sent');
+  if (!same(await bootloader.read((progress) => showProgress(step, 'Checking…', progress)), wanted)) throw new Error('The F4 does not have exactly what was sent');
   writing = false;
   store.set('good-copy', '');
   await bootloader.leave();
@@ -3111,46 +3271,46 @@ async function writeFlash(wanted) {
   return sectors.length;
 }
 
+const DONE = { buttons: ['back', 'close'] };
+const TO_CONNECT = 'If “Your F4” says “Not connected”, click Connect: with this firmware, it is a new device for the browser. If the F4 does not start, unplug it and plug it in again.';
+
 $('firmware-install').onclick = () => firmwareWork(async () => {
+  const good = store.get('good-copy') || copyName;
   const building = 'Building the firmware from its source…';
-  showFirmware(building, { progress: 0 });
-  const firmware = await buildFirmware((progress) => showFirmware(building, { progress }));
+  showProgress('install', building, 0);
+  const firmware = await buildFirmware((progress) => showProgress('install', building, progress));
   const wanted = onF4.slice();  // what is after the firmware stays: the settings, and a kept program
   wanted.fill(0xFF, 0, Math.ceil(firmware.length / SECTOR) * SECTOR);
   wanted.set(firmware);
-  const done = await writeFlash(wanted) ? 'Done: the F4 has the Studio firmware.' : 'The F4 already had this Studio firmware, so nothing was written.';
-  const keys = 'Esc, Shift+Tab, Windows+H and Enter';
-  const now = keepsProgram(wanted) ? `The program that you kept on it still runs, in place of the normal keys. For the normal keys (${keys}), click Stop and then Remove, next to Run on F4.`
-    : `Its keys are now ${keys}. To run a program, click Run on F4 and choose “Keychron F4 Studio”.`;
-  showFirmware(`${done} ${now} If the F4 does not start, unplug it and plug it in again.`, { buttons: ['close'] });
+  const done = await writeFlash(wanted, 'install', good) ? 'Done: the F4 has the Studio firmware.' : 'The F4 already had this Studio firmware, so nothing was written.';
+  const now = keepsProgram(wanted) ? 'The program that you kept on it still runs.' : 'You can now run your programs on it.';
+  showWork('done', `${done} ${now} Keychron Launcher does not work with it. To go back, click Firmware${good ? `, and use your copy ${good}` : ''}. ${TO_CONNECT}`, DONE);
 });
 
-$('firmware-restore').onclick = () => $('firmware-file').click();
-$('firmware-file').onchange = () => firmwareWork(async () => {
-  const [file] = $('firmware-file').files;
-  if (!file) return;
-  const wanted = new Uint8Array(await file.arrayBuffer());
-  $('firmware-file').value = '';
-  if (wanted.length !== FLASH_SIZE || !usbIds(wanted).includes(F4_ID)) {
-    return showFirmware(`${file.name} is not a copy of an F4 HE 8K. Such a file has 262,144 bytes, and firmware for the F4.`, { bad: true, buttons: ['install', 'restore', 'close'] });
-  }
-  await writeFlash(wanted);
-  showFirmware(`Done: the F4 has the firmware “${firmwareName(wanted) ?? 'without a name'}” of your copy. If it does not start by itself, unplug it and plug it in again.`, { buttons: ['close'] });
+$('firmware-put').onclick = () => firmwareWork(async () => {
+  const { name, flash } = copy;
+  await writeFlash(flash, 'put', name);
+  const works = firmwareName(flash) === KEYCHRON_NAME ? ' Keychron Launcher works with it again. F4 Studio cannot run programs on it now.' : '';
+  showWork('done', `Done: the F4 has ${called(firmwareName(flash))} again, with the settings of your copy.${works} ${TO_CONNECT}`, DONE);
 });
 
 const isWindows = /Windows/.test(navigator.userAgent);
 $('firmware-driver').hidden = !isWindows;
-$('f4-firmware').onclick = () => {
-  if (!bootloader) firmwareStart();
+function openFirmware() {
   $('firmware').showModal();
-};
-$('firmware-close').onclick = () => $('firmware').close();
+  if (!bootloader) showGoal('');
+}
+$('f4-firmware').onclick = openFirmware;
+$('firmware-to-studio').onclick = () => showGoal('studio');
+$('firmware-to-keychron').onclick = () => showGoal('keychron');
+$('firmware-back').onclick = () => { letGo(); showGoal(''); };
+for (const close of [$('firmware-close'), $('firmware').querySelector('[data-close]')]) close.onclick = () => $('firmware').close();
 $('firmware').oncancel = (event) => { if ($('firmware-close').disabled) event.preventDefault(); };  // Esc, during the work
 addEventListener('beforeunload', (event) => { if (writing) event.preventDefault(); });
 navigator.usb?.addEventListener('disconnect', ({ device }) => {
   if (device !== bootloader?.device || $('firmware-close').disabled) return;  // during the work, that gives an error itself
   bootloader = null;
-  firmwareStart('The F4 was unplugged. Start again with step 1.');
+  startWork('The F4 was unplugged. Start it again with the button in the hole.');
 });
 
 if (navigator.hid) {
@@ -3158,12 +3318,15 @@ if (navigator.hid) {
   $('f4-run').disabled = $('f4-keep').disabled = $('f4-firmware').disabled = true;  // until the compiler is ready
   navigator.hid.addEventListener('connect', () => findF4().catch(() => {}));
   navigator.hid.addEventListener('disconnect', ({ device }) => {
-    if (device !== f4) return;
-    f4 = null;
-    f4State = STOPPED;
-    showF4('Not connected');
+    if (device === f4Other) f4Other = null;
+    else if (device === f4) {
+      f4 = null;
+      f4State = STOPPED;
+    } else return;
+    showNoF4();
     f4Gone();
   });
+  showNoF4();
   findF4().catch(() => {});
 } else $('no-hid').hidden = false;
 

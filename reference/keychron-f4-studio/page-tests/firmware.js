@@ -42,13 +42,23 @@ const withSettings = (from) => {
   return x;
 };
 
-test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') }, async (c) => {
-  const downloads = path.join(c.profile, 'downloads of the test');
-  fs.mkdirSync(downloads);
+// The window of the browser that asks where to save a file. The file goes to a private folder of the page.
+const SAVER = `window.saver = { choose: true, fault: '', names: [] };
+window.showSaveFilePicker = async ({ suggestedName }) => {
+  if (!navigator.userActivation.isActive) throw new DOMException('Must be handling a user gesture.', 'SecurityError');
+  if (!saver.choose) throw new DOMException('The user aborted a request.', 'AbortError');
+  const file = await (await navigator.storage.getDirectory()).getFileHandle(suggestedName, { create: true });
+  if (saver.fault === 'full') file.createWritable = async () => { throw new DOMException('There is no room left.', 'QuotaExceededError'); };
+  if (saver.fault === 'wrong') file.getFile = async () => new Blob([new Uint8Array(262144)]);
+  saver.names.push(suggestedName);
+  return file;
+};`;
+
+test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') + SAVER }, async (c) => {
   fs.writeFileSync(COPY, original);
-  await c.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads, eventsEnabled: true });
+  await c.send('Browser.setDownloadBehavior', { behavior: 'deny', eventsEnabled: true });
   const text = () => c.text('firmware-text');
-  const buttons = () => c.eval("['choose','install','restore','close'].filter(x=>!$('firmware-'+x).disabled).join()");
+  const buttons = () => c.eval("['copy','choose','save','install','put','back','close'].filter((x) => $('firmware-' + x).checkVisibility({ visibilityProperty: true }) && !$('firmware-' + x).disabled).join()");
   const says = (s, ms = 9000) =>
     c
       .until(`$('firmware-text').textContent.includes(${JSON.stringify(s)}) && !$('firmware-close').disabled`, ms)
@@ -56,38 +66,45 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') }, async (c) =
   const flash = (bytes) => c.eval(`usb.flash = Uint8Array.from(atob('${bytes.toString('base64')}'), (x) => x.charCodeAt(0)); usb.plug(); 1`);
   const inFlash = async () =>
     Buffer.from(await c.eval("(()=>{let s='';for(const x of usb.flash)s+=String.fromCharCode(x);return btoa(s)})()"), 'base64');
-  const choose = async () => {
-    if ((await c.eval("$('firmware-choose').disabled")) && (await buttons()) === 'close') {
-      await c.click('#firmware-close');
-      await c.click('#f4-firmware');
-    }
-    await c.click('#firmware-choose');
+  // Opens the window at the steps to one firmware: 'studio' or 'keychron'.
+  const begin = async (goal) => {
+    if (!(await c.eval("$('firmware').open"))) await c.click('#f4-firmware');
+    if (await c.eval("goal !== ''")) await c.click('#firmware-back');
+    await c.click(`#firmware-to-${goal}`);
+    await c.until(`goal === '${goal}'`, 1000);
   };
-  // After a write that did not finish. The text depends on the name of the copy, and that name has the time in minutes.
-  const chooseAgain = async () => {
+  const choose = () => c.click('#firmware-choose');
+  const ready = (name) => c.until(`!$('firmware-${name}').disabled`, 9000).catch(async () => ok('ready: ' + name, false, await text()));
+  const save = async () => {
+    await c.click('#firmware-save');
+    await ready('install');
+  };
+  // From the start to the button that installs.
+  const toInstall = async () => {
+    await begin('studio');
     await choose();
-    await c.until("!$('firmware-install').disabled", 9000);
-    ok('found again', /Keep it|use the copy from before that: f4-copy-/.test(await text()), await text());
+    await ready('save');
+    await save();
   };
+  const saved = async (name) =>
+    Buffer.from(
+      await c.eval(`(async () => {
+        const file = await (await (await navigator.storage.getDirectory()).getFileHandle(${JSON.stringify(name)})).getFile();
+        let s = ''; for (const x of new Uint8Array(await file.arrayBuffer())) s += String.fromCharCode(x); return btoa(s);
+      })()`),
+      'base64',
+    );
   const file = async (name) => {
     const { root } = await c.send('DOM.getDocument');
     const { nodeId } = await c.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#firmware-file' });
     await c.send('DOM.setFileInputFiles', { nodeId, files: [name] });
   };
-  const copies = async (n) => {
-    for (let i = 0; i < 60; i++) {
-      const l = fs.readdirSync(downloads).filter((x) => x.endsWith('.bin'));
-      if (l.length >= n) return l;
-      await c.sleep(50);
-    }
-    return fs.readdirSync(downloads);
-  };
   const same = async (name) =>
     ok(
       name + ' | ' + (await text()),
       (await c.eval('usb.erases + usb.writes')) === 0 &&
-        (await buttons()) === 'choose,close' &&
-        (await c.eval("!$('firmware-steps').classList.contains('done')")) &&
+        (await buttons()) === 'choose,back,close' &&
+        (await c.eval('bootloader === null')) &&
         (await text()).includes('Nothing on the F4 was changed'),
       [await text(), await buttons()],
     );
@@ -121,33 +138,45 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') }, async (c) =
     await c.click('#f4-run');
     await c.until("$('firmware').open");
     ok(
-      'Run on F4 with other firmware: the window opens',
-      (await c.eval('hidmock.asked')) === 1 && (await buttons()) === 'choose,close',
+      'Run on F4 with other firmware: first the choice, and the F4 has the firmware of Keychron now',
+      (await c.eval("hidmock.asked === 1 && goal === '' && $('has-keychron').textContent !== '' && $('has-studio').textContent === '' && $('firmware-to-keychron').disabled")) &&
+        (await buttons()) === '',
       await buttons(),
     );
-    ok('and Run on F4 is ready again', (await c.text('f4-status')) === 'Not connected' && !(await c.eval('f4Busy')));
-    await c.shot('steps.png');
+    ok('and Run on F4 is ready again', (await c.text('f4-status')) === 'Keychron firmware' && !(await c.eval('f4Busy')), await c.text('f4-status'));
+    await c.shot('choice.png');
+    const closeAt = () => c.eval("[...$('firmware').querySelectorAll('button')].filter((x) => x.textContent === 'Close' && x.checkVisibility({ visibilityProperty: true })).map((x) => { const b = x.getBoundingClientRect(); return [b.x, b.y].map(Math.round).join(); }).join(' ')");
+    const closes = [await closeAt()];
     const places = [];
-    const place = async () =>
+    const place = async () => {
       places.push(
         await c.eval(
-          "['choose','install','restore','close'].map(x=>{const b=$('firmware-'+x).getBoundingClientRect();return [b.x,b.y,b.width,b.height].map(Math.round)}).join(' ')",
+          "['choose','save','install','back','close'].map(x=>{const b=$('firmware-'+x).getBoundingClientRect();return [b.x,b.y,b.width,b.height].map(Math.round)}).join(' ')",
         ),
       );
+      closes.push(await closeAt());
+    };
+    await c.enter();
+    ok('Enter of the F4 presses nothing in the window', (await c.eval("goal === '' && $('firmware').open")) === true);
+    await begin('studio');
+    ok('the steps', (await buttons()) === 'choose,back,close' && (await text()) === '', await buttons());
+    await c.shot('steps.png');
     await place();
     const t0 = Date.now();
     await choose();
-    await says('Keep it');
+    await ready('save');
     console.log('       read in', Date.now() - t0, 'ms;', await c.eval('usb.filter'));
-    ok('found', (await text()).startsWith('This F4 has the firmware “Keychron F4 HE 8K”.') && (await buttons()) === 'install,restore,close', [
+    ok('found, and no Install without a copy', (await text()).startsWith('This F4 has Keychron’s firmware.') && (await buttons()) === 'save,back,close', [
       await text(),
       await buttons(),
     ]);
     await c.shot('found.png');
     await place();
-    const [copy] = await copies(1);
-    await c.sleep(200);
-    ok('the copy: ' + copy, fs.readFileSync(path.join(downloads, copy)).equals(original) && /^f4-copy-\d{4}-\d\d-\d\d-\d\d-\d\d\.bin$/.test(copy));
+    await save();
+    const copyFile = await c.eval('copyName');
+    ok('the copy: ' + copyFile, (await saved(copyFile)).equals(original) && /^f4-keychron-firmware-\d{4}-\d\d-\d\d\.bin$/.test(copyFile));
+    ok('now Install | ' + (await text()), (await buttons()) === 'install,back,close' && (await text()).includes(copyFile), await buttons());
+    await place();
     ok('nothing written yet', (await c.eval('usb.erases + usb.writes')) === 0);
     await c.eval(
       '{ const build = buildFirmware; buildFirmware = async (show) => { const made = await build(show); buildFirmware.size = made.length; return made; }; }',
@@ -159,7 +188,9 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') }, async (c) =
     await place();
     await c.until('usb.writes > 20', 60000);
     const t2 = Date.now();
-    ok('no Close during the work', (await buttons()) === '', await buttons());
+    ok('no Close and no Back during the work', (await buttons()) === '', await buttons());
+    await c.escape();
+    ok('and no Esc', await c.eval("$('firmware').open"));
     await c.shot('writing.png');
     await place();
     await says('Done', 60000);
@@ -169,19 +200,25 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') }, async (c) =
     firmware = (await inFlash()).subarray(0, await c.eval('buildFirmware.size'));
     ok('exactly the firmware, and the rest as it was', sha(firmware) === (await c.eval('FIRMWARE')) && (await inFlash()).equals(installed(original)));
     console.log('      ', await c.eval("usb.erases + ' erases, ' + usb.writes + ' writes, left ' + usb.left"), '|', await text());
+    ok('it tells what changed, and the way back', /Keychron Launcher does not work with it/.test(await text()) && (await text()).includes(copyFile), await text());
     fs.writeFileSync(FIRMWARE, firmware);
     ok('left the bootloader', (await c.eval('usb.left')) === 1);
     ok('no button moved', new Set(places).size === 1, [...new Set(places)]);
+    await c.eval('usb.plug(); f4Other = null; showNoF4()');
+    await begin('keychron');
+    closes.push(await closeAt());
+    ok('Close is in the same place on all screens', new Set(closes).size === 1, [...new Set(closes)]);
     await c.click('#firmware-close');
     ok('closed', !(await c.eval("$('firmware').open")));
+    await c.click('#f4-firmware');
+    ok('and the next time, it starts with the choice', await c.eval("goal === ''"));
   } else if (part === 'wrong') {
     await useFirmware();
-    await c.click('#f4-firmware');
-    await c.until("$('firmware').open");
+    await begin('studio');
     await c.eval('usb.choose = false');
     await choose();
     await c.sleep(150);
-    ok('nothing chosen', (await buttons()) === 'choose,close' && (await text()) === '', await text());
+    ok('nothing chosen', (await buttons()) === 'choose,back,close' && (await text()) === '', await text());
     await c.eval('usb.choose = true');
     await c.eval('usb.fault = { open: true }');
     await choose();
@@ -205,56 +242,108 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') }, async (c) =
     await says('changed');
     await same('unplugged while reading');
     await c.eval('usb.fault = {}');
-    ok('no copy of all this', c.downloads.length === 0, c.downloads);
     await c.eval('usb.plug({ state: 10 })');
     await choose();
-    await says('Keep it');
+    await ready('save');
     ok('the bootloader had an error before: goes on', true);
     await c.eval('usb.unplug()');
     await says('was unplugged');
-    ok('unplugged while the window waits', (await buttons()) === 'choose,close', await buttons());
+    ok('unplugged while the window waits', (await buttons()) === 'choose,back,close', await buttons());
+
+    // The copy must be good before Install works.
     await c.eval('usb.plug()');
     await choose();
-    await says('Keep it');
+    await ready('save');
+    await c.eval('saver.choose = false');
+    await c.click('#firmware-save');
+    await c.sleep(150);
+    ok('no place chosen: no Install', (await buttons()) === 'save,back,close' && (await text()).startsWith('This F4 has'), [await buttons(), await text()]);
+    await c.eval('saver.choose = true');
+    for (const [fault, words] of [
+      ['full', 'no room left'],
+      ['wrong', 'not the same'],
+    ]) {
+      await c.eval(`saver.fault = '${fault}'`);
+      await c.click('#firmware-save');
+      await says(words);
+      ok(`a copy that is not good (${fault}): no Install | ${await text()}`, (await buttons()) === 'save,back,close', await buttons());
+    }
+    await c.shot('copy.png');
+    await c.eval("saver.fault = ''; saver.picker = showSaveFilePicker; delete window.showSaveFilePicker; window.showSaveFilePicker = undefined");
+    await c.click('#firmware-save');
+    await says('use Chrome or Edge');
+    ok('a browser that cannot save: no Install', (await buttons()) === 'save,back,close', await buttons());
+    await c.eval('window.showSaveFilePicker = saver.picker');
+    await save();
+    await c.click('#firmware-back');
+    ok('Back: lets go of the F4', await c.eval("goal === '' && bootloader === null && !usb.device.opened"));
+    ok('nothing written by all this', (await c.eval('usb.erases + usb.writes')) === 0);
+
+    // To go back: the file comes first.
+    await begin('keychron');
+    ok('first the copy', (await buttons()) === 'copy,back,close', await buttons());
     await file(FIRMWARE);
     await says('is not a copy');
-    ok('a wrong file | ' + (await text()), (await c.eval('usb.erases')) === 0 && (await buttons()) === 'install,restore,close');
+    ok('a wrong file | ' + (await text()), (await buttons()) === 'copy,back,close', await buttons());
     await c.shot('file.png');
+    fs.writeFileSync(`${COPY}.studio`, installed(original));
+    await file(`${COPY}.studio`);
+    await says('has the Studio firmware');
+    ok('a copy of the Studio firmware | ' + (await text()), (await buttons()) === 'copy,back,close', await buttons());
+    fs.unlinkSync(`${COPY}.studio`);
+    const half = path.join(TEMPORARY, 'f4-incomplete-firmware-test.bin');
+    fs.writeFileSync(half, original);
+    await file(half);
+    await says('Careful');
+    ok('a copy from after an installation that did not finish | ' + (await text()), (await buttons()) === 'copy,choose,back,close', await buttons());
+    fs.unlinkSync(half);
+    await file(COPY);
+    await says('Good');
+    ok('the right one | ' + (await text()), (await buttons()) === 'copy,choose,back,close', await buttons());
+
     for (const n of [1, 20, 43, 45]) {
       await flash(original);
       await c.eval(`usb.fault = { unplug: ${n} }; usb.writes = 0`);
-      if (n === 1) await c.eval('bootloader = null; firmwareStart()');
-      await chooseAgain();
+      await toInstall();
+      const good = await c.eval('copyName');
       await c.click('#firmware-install');
       await says('not complete');
-      ok('the name of the good copy stays', (await c.eval("store.get('good-copy')")) === (await c.eval('copyName')));
+      ok('the name of the good copy stays', (await c.eval("store.get('good-copy')")) === good && (await text()).includes(good), await text());
       if (n === 20) {
         console.log('      ', await text());
         await c.shot('half.png');
       }
       await c.eval('usb.fault = {}; usb.plug()');
-      await chooseAgain();
+      await choose();
+      await ready('install');
+      ok('found again: the good copy is that one', (await text()).includes(`still good: ${good}`) && (await buttons()) === 'save,install,back,close', [
+        await text(),
+        await buttons(),
+      ]);
+      if (n === 20) {
+        await c.shot('again.png');
+        await c.click('#firmware-save');
+        await says('keep both files');
+        ok('what is on it now can be saved too, with another name | ' + (await text()), /^f4-incomplete-firmware-/.test(await c.eval('copyName')) && (await text()).includes(good));
+      }
       await c.click('#firmware-install');
       await says('Done');
-      ok(`unplugged after ${n} sectors, and again: good`, (await inFlash()).equals(installed(original)));
+      ok(`unplugged after ${n} sectors, and again: good`, (await inFlash()).equals(installed(original)) && !(await c.eval("store.get('good-copy')")));
+      ok('it still names the good copy', (await text()).includes(`use your copy ${good}`), await text());
       await c.eval('usb.plug()');
-      await c.click('#firmware-close');
-      await c.click('#f4-firmware');
     }
   } else if (part === 'again') {
     await useFirmware();
-    await c.click('#f4-firmware');
-    await c.until("$('firmware').open");
     await flash(original);
     await c.eval('usb.writes = 0; usb.fault = { wrong: 9 }');
-    await choose();
-    await says('Keep it');
+    await toInstall();
     await c.click('#firmware-install');
     await says('exactly');
     ok('a wrong byte is found | ' + (await text()), (await c.eval('usb.device.opened')) === false);
     await c.eval('usb.fault = {}');
     await c.eval('usb.plug()');
-    await chooseAgain();
+    await choose();
+    await ready('install');
     await c.eval('usb.writes = usb.erases = 0');
     await c.click('#firmware-install');
     await says('Done');
@@ -263,37 +352,70 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') }, async (c) =
       (await c.eval('usb.erases')) === 1 && (await inFlash()).equals(installed(original)),
       await c.eval('usb.erases'),
     );
+
     await flash(Buffer.alloc(262144, 255));
+    await begin('studio');
     await choose();
-    await says('no complete firmware');
-    ok('empty', true);
-    console.log('      ', await text());
-    await file(COPY);
+    await ready('save');
+    ok('empty | ' + (await text()), (await text()).startsWith('There is no complete firmware'));
+    const back = async () => {
+      await begin('keychron');
+      await file(COPY);
+      await says('Good');
+      await choose();
+      await ready('put');
+    };
+    await back();
+    await c.click('#firmware-put');
     await says('Done');
     ok('an empty F4: the copy goes back', (await inFlash()).equals(original));
+
     const studio = withSettings(installed(original));
-    await flash(studio);
-    await choose();
-    await says('Keychron F4 Studio');
+    const kept = await keep(studio);
+    await flash(kept);
     await c.eval('usb.erases = 0');
-    await file(COPY);
+    await back();
+    ok('a kept program goes away: it says so before | ' + (await text()), (await text()).includes('goes away') && (await c.eval('usb.erases')) === 0, await text());
+    await c.shot('back.png');
+    await c.click('#firmware-put');
     await says('Done');
-    ok('from the Studio firmware to the original | ' + (await text()), (await inFlash()).equals(original));
+    ok('from the Studio firmware to the original | ' + (await text()), (await inFlash()).equals(original) && (await text()).includes('Keychron Launcher works with it again'));
     console.log('      ', await c.eval('usb.erases'), 'erases');
+    await c.shot('original.png');
+
     await flash(studio);
+    await c.eval('usb.writes = 0; usb.fault = { unplug: 10 }');
+    await back();
+    await c.click('#firmware-put');
+    await says('not complete');
+    const good = path.basename(COPY);
+    ok('unplugged on the way back | ' + (await text()), (await c.eval("store.get('good-copy')")) === good && (await buttons()) === 'copy,choose,back,close', await buttons());
+    await c.eval('usb.fault = {}; usb.plug()');
+    await begin('studio');
     await choose();
-    await says('Keep it');
+    await ready('install');
+    ok('then the other firmware: it still knows the good copy', (await text()).includes(`still good: ${good}`), await text());
+    await back();
+    ok('again', (await text()).startsWith('The last time did not finish'), await text());
+    await c.click('#firmware-put');
+    await says('Done');
+    ok('and now it is good', (await inFlash()).equals(original) && !(await c.eval("store.get('good-copy')")));
+
+    // An F4 that has the Studio firmware already: it needs no copy.
+    const install = async () => {
+      await begin('studio');
+      await choose();
+      await ready('install');
+    };
+    await flash(studio);
+    await install();
+    ok('it has the Studio firmware already: no copy | ' + (await text()), (await buttons()) === 'install,back,close', await buttons());
     await c.eval('usb.erases = 0');
     await c.click('#firmware-install');
     await says('already had');
-    ok(
-      'the same firmware again: writes nothing | ' + (await text()),
-      (await c.eval('usb.erases')) === 0 && (await text()).startsWith('The F4 already had') && (await text()).includes('Its keys are now'),
-    );
-    const kept = await keep(studio);
+    ok('the same firmware again: writes nothing | ' + (await text()), (await c.eval('usb.erases')) === 0);
     await flash(kept);
-    await choose();
-    await says('Keep it');
+    await install();
     await c.click('#firmware-install');
     await says('already had');
     ok('with a kept program | ' + (await text()), (await text()).includes('that you kept') && (await inFlash()).equals(kept));
@@ -301,51 +423,65 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') }, async (c) =
     const older = Buffer.from(kept);
     older[5000] ^= 1;
     await flash(older);
-    await choose();
-    await says('Keep it');
+    await install();
     await c.click('#firmware-install');
     await says('Done');
-    ok('other firmware, with a kept program: the program stays', (await text()).includes('that you kept') && (await inFlash()).equals(kept));
+    ok('older Studio firmware, with a kept program: the program stays', (await text()).includes('that you kept') && (await inFlash()).equals(kept));
+
+    const qmk = Buffer.from(original);
+    for (let at = -1; (at = qmk.indexOf(Buffer.from('Keychron F4 HE 8K\0', 'utf16le'), at + 1)) >= 0; ) Buffer.from('Keychron F4 Other\0', 'utf16le').copy(qmk, at);
+    await flash(qmk);
+    await toInstall();
+    ok('another firmware: a copy with another name', /^f4-other-firmware-/.test(await c.eval('copyName')), await c.eval('copyName'));
+
     await flash(original);
-    await choose();
-    await says('Keep it');
+    await toInstall();
     await c.eval("usb.erases = usb.writes = 0; window.fetch = async () => new Response('no', { status: 404 }); buildFirmware = realBuild");
     await c.click('#firmware-install');
     await says('changed');
     await same('no source on the server');
   } else {
     await c.click('#f4-firmware');
-    for (const [w, h, m] of [
-      [1024, 700, false],
-      [390, 844, true],
-      [360, 560, true],
-    ]) {
-      await c.size(w, h, m, m ? 2 : 1);
-      await c.sleep(150);
-      const b = await c.box('#firmware');
-      ok(
-        `${w} x ${h}: fits`,
-        b.x >= 0 &&
-          b.x + b.width <= w &&
-          b.y >= 0 &&
-          b.y + b.height <= h &&
-          (await c.eval("$('firmware').scrollWidth <= $('firmware').clientWidth && document.documentElement.scrollWidth <= innerWidth")),
-        b,
-      );
-      const drawing = await c.eval(`(() => {
-        const svg = document.querySelector('#firmware svg'), { x, y, right, bottom } = svg.getBoundingClientRect();
-        const inside = [...svg.querySelectorAll('circle, text, #clip')].map((one) => one.getBoundingClientRect()).every((one) => one.x >= x && one.y >= y && one.right <= right && one.bottom <= bottom);
-        const words = document.createTreeWalker($('firmware'), NodeFilter.SHOW_TEXT), range = document.createRange(), under = [];
-        while (words.nextNode()) {
-          range.selectNodeContents(words.currentNode);
-          const on = [...range.getClientRects()].some((one) => one.right > x && one.x < right && one.bottom > y && one.y < bottom);
-          if (on && !svg.contains(words.currentNode)) under.push(words.currentNode.data);
+    const longest = 'Done: the F4 has the Studio firmware. The program that you kept on it still runs. Keychron Launcher does not work with it. To go back, click Firmware, and use your copy f4-keychron-firmware-2026-12-28.bin. ';
+    for (const goal of ['', 'studio', 'keychron']) {
+      await c.eval(`showGoal('${goal}'); ${goal ? `showWork('choose', ${JSON.stringify(longest)} + TO_CONNECT)` : ''}`);
+      const name = goal || 'choice';
+      for (const [w, h, m] of [
+        [1024, 640, false],
+        [821, 700, false],
+        [390, 844, true],
+        [360, 560, true],
+      ]) {
+        await c.size(w, h, m, m ? 2 : 1);
+        await c.sleep(150);
+        const b = await c.box('#firmware');
+        ok(
+          `${name}, ${w} x ${h}: fits`,
+          b.x >= 0 &&
+            b.x + b.width <= w &&
+            b.y >= 0 &&
+            b.y + b.height <= h &&
+            (await c.eval("$('firmware').scrollWidth <= $('firmware').clientWidth && document.documentElement.scrollWidth <= innerWidth")) &&
+            !(await c.eval("[...$('firmware').querySelectorAll('.button')].some((x) => x.scrollWidth > x.clientWidth)")),
+          b,
+        );
+        if (w > 820) ok(`${name}, ${w} x ${h}: no scrolling`, await c.eval("$('firmware').scrollHeight <= $('firmware').clientHeight"));
+        if (goal) {
+          const drawing = await c.eval(`(() => {
+            const svg = document.querySelector('#firmware svg'), { x, y, right, bottom } = svg.getBoundingClientRect();
+            const inside = [...svg.querySelectorAll('circle, text, #clip')].map((one) => one.getBoundingClientRect()).every((one) => one.x >= x && one.y >= y && one.right <= right && one.bottom <= bottom);
+            const words = document.createTreeWalker($('firmware-work'), NodeFilter.SHOW_TEXT), range = document.createRange(), under = [];
+            while (words.nextNode()) {
+              range.selectNodeContents(words.currentNode);
+              const on = [...range.getClientRects()].some((one) => one.right > x && one.x < right && one.bottom > y && one.y < bottom);
+              if (on && !svg.contains(words.currentNode)) under.push(words.currentNode.data);
+            }
+            return { inside, under };
+          })()`);
+          ok(`${name}, ${w} x ${h}: the drawing is whole, and not on the words`, drawing.inside && !drawing.under.length, drawing);
         }
-        return { inside, under };
-      })()`);
-      ok(`${w} x ${h}: the drawing is whole, and not on the words`, drawing.inside && !drawing.under.length, drawing);
-      if (w > 820) ok(`${w} x ${h}: no scrolling`, await c.eval("$('firmware').scrollHeight <= $('firmware').clientHeight"));
-      await c.shot(`look-${w}.png`);
+        await c.shot(`${name}-${w}.png`);
+      }
     }
     await c.size(1440, 900);
     await c.escape();
@@ -365,9 +501,5 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') }, async (c) =
   }
 
   ok('nothing that the bootloader refuses', (await c.eval('usb.bad')).length === 0, await c.eval('usb.bad'));
-  ok(
-    'no other downloads',
-    c.downloads.every((one) => one.startsWith('f4-copy-')),
-    c.downloads,
-  );
+  ok('no downloads', c.downloads.length === 0, c.downloads);
 });

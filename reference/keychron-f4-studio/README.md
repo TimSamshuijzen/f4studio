@@ -61,8 +61,8 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 | `vibe_answers.js` | Four programs that an AI wrote with the prompt of VIBE (`answers/`). |
 | `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `enter`: the Enter key of the F4 must not press a button of the page again. |
 | `unplug.js` | The F4 is unplugged between a question of the page and the answer, also while a program is on its way. |
-| `firmware.js install`, `wrong`, `again`, `look` | The Firmware window, with a made-up bootloader that is as strict as the real one. `look` also checks the drawing of the reset button. |
-| `buttons.js` | No button moves or changes its size, in 16 states and at 8 sizes of the window. The bar in Run on F4 and Keep on F4 fits. |
+| `firmware.js install`, `wrong`, `again`, `look` | The Firmware window, with a made-up bootloader that is as strict as the real one, and a made-up window for saving a file. `look` also checks the drawing of the reset button. |
+| `buttons.js` | No button moves or changes its size, in 19 states and at 8 sizes of the window. The bar in Run on F4 and Keep on F4 fits, and so does the text in Your F4. |
 | `look.js desk`, `phone`, `broken`, `nohid` | Everything fits, a phone with two fingers, no compiler, and a browser without WebHID. |
 | `flood.js` | How busy the page is when a program prints 1000 lines a second. |
 | `live.js https://f4stud.io` | The page online is the same as `src/`, and works. Not part of `all.js`. |
@@ -109,7 +109,9 @@ What you see in the video:
 
 ## Programs on the F4
 
-The page sends a program to the F4 over WebHID, so this works in Chrome and Edge on a computer. The connection is the raw HID connection that VIA uses too. The page only talks to a keypad with the USB name "Keychron F4 Studio": that is the firmware with the program loader.
+The page sends a program to the F4 over WebHID, so this works in Chrome and Edge on a computer. The connection is the raw HID connection that VIA uses too. The page only talks to a keypad with the USB name "Keychron F4 Studio": that is the firmware with the program loader. Of an F4 with another name, it only shows which firmware it has.
+
+A browser gives a page only the devices that the user chose, and Chrome knows them by their serial number. The F4 has another serial number with the Studio firmware than with Keychron's: the same one, with eight zeros after it. So the user chooses the same F4 once with each firmware, with **Connect**. After that, the page sees it by itself.
 
 - **Run on F4**: the program runs from RAM, until you stop it or unplug the F4.
 - **Keep on F4**: the F4 also keeps the program in flash, and starts it when you plug it in. Hold the front right key while you plug in the F4 to skip this once.
@@ -143,17 +145,21 @@ The files in `loader/`:
 
 ## Install the firmware from the page
 
-The button **Firmware** opens a window that installs the Studio firmware on an F4, or puts back a copy of the firmware that it had. This uses WebUSB, and the bootloader that is in the chip (`2E3C:DF11`). On Windows, that bootloader needs the WinUSB driver once: see [Make a backup](../keychron-f4-he-8k.md#make-a-backup).
+The button **Firmware** opens a window that first compares the two firmwares: Keychron Launcher works only with Keychron's, and programs only with the Studio firmware. From there, it goes to the steps to install the Studio firmware, or to go back. This uses WebUSB, and the bootloader that is in the chip (`2E3C:DF11`). On Windows, that bootloader needs the WinUSB driver once: see [Make a backup](../keychron-f4-he-8k.md#make-a-backup).
 
-1. The page reads all 256 KB of the flash, and saves them as `f4-copy-….bin`. Nothing is written before that.
-2. It looks for the USB ID `3434:0464` in what it read. It refuses another keyboard with the same chip. An F4 with incomplete firmware may have no ID: then the page says that it cannot see what it is.
+To install:
+
+1. The page reads all 256 KB of the flash. It looks for the USB ID `3434:0464` in what it read, and refuses another keyboard with the same chip. An F4 with incomplete firmware may have no ID: then the page says that it cannot see what it is.
+2. The user saves a copy of these 256 KB, for example `f4-keychron-firmware-2026-12-28.bin`. The page reads the file again and compares it. Install does not work before that copy is good. An F4 that already has the Studio firmware needs no copy.
 3. It builds the firmware from `firmware/source.tar.gz`, with up to four workers, and checks its SHA-256. This takes about 15 seconds. The archive is the complete source, with the licences.
 4. It writes only the sectors of 2 KB that are different, reads all 256 KB again, and compares every byte. The settings and a kept program stay.
 5. It starts the firmware.
 
-The page never uses the second part of the bootloader (the option bytes of the chip), and never erases the whole chip or unlocks it. When something goes wrong while it writes, the F4 does not start, but its bootloader still works: do the steps again.
+To go back, the user chooses the copy first. The page shows which firmware is in it, and refuses a copy with the Studio firmware. Then it reads the F4, and does steps 4 and 5 with the copy.
 
-Tested with a simulated bootloader (unplugging at several moments, a wrong byte, another keyboard, a wrong file, no driver), and then on the real F4 in Chrome on Windows. The page put the original firmware of Keychron back, and then installed the Studio firmware on it. The copy that it made in between was identical to the original backup. Not tested: macOS, Linux, and Edge.
+The page never uses the second part of the bootloader (the option bytes of the chip), and never erases the whole chip or unlocks it. When something goes wrong while it writes, the F4 does not start, but its bootloader still works: do the steps again. The browser remembers the name of the good copy until then, and nothing else. What is on the F4 at that moment is saved as `f4-incomplete-firmware-….bin`, and only if the user wants that.
+
+Tested with a simulated bootloader (unplugging at several moments, a wrong byte, another keyboard, a wrong file, a copy that is not good, no driver). Reading, building, writing and checking were also tested on the real F4 in Chrome on Windows. The page put the original firmware of Keychron back, and then installed the Studio firmware on it. The copy that it made in between was identical to the original backup. Not tested: the window of the browser that saves the copy, macOS, Linux, and Edge.
 
 ## Build the firmware
 

@@ -4,6 +4,7 @@ What is inside this keypad, how to open it, how to make a backup of its firmware
 
 You do not need this page to use [F4 Studio](https://f4stud.io). Its Firmware button makes a backup, installs the Studio
 firmware, and can put the backup back, all in the browser. Only the [driver for Windows](#make-a-backup) is the same.
+Keychron Launcher does not work with the Studio firmware. With the backup back on the F4, it works again.
 
 - [The chip](#the-chip)
 - [Open the keypad](#open-the-keypad)
@@ -186,7 +187,7 @@ settings. The backup does not include the external memory.
 | Option                           | Notes                                                                                                            |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Studio firmware                  | The [QMK build](#a-qmk-build) below, with a loader for programs. The page of [F4 Studio][f4-studio] installs it. |
-| [Keychron Launcher][launcher]    | Changes keys, macros and switch settings in the browser. Needs no new firmware.                                  |
+| [Keychron Launcher][launcher]    | Changes keys, macros and switch settings in the browser. Needs Keychron's own firmware.                          |
 | [Keychron's version of QMK][qmk] | Supports the AT32F405 and magnetic switches. See [below](#a-qmk-build).                                          |
 | [libhmk][libhmk]                 | Supports the AT32F405 at 8000 Hz, but not the lights.                                                            |
 | Own firmware                     | With Artery's tools or TinyUSB.                                                                                  |

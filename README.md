@@ -19,8 +19,23 @@ The page does not store your code, and does not send it to a server. To keep it,
 
 ## On a real F4
 
-You need Chrome or Edge on a computer, and the Studio firmware on the F4. The Firmware button installs it, at your own
-risk. It first saves a copy of everything that is on the F4, so that you can go back.
+An F4 has one firmware at a time, and you choose which one:
+
+|                   | Keychron's firmware               | Studio firmware                                                                |
+| ----------------- | --------------------------------- | ------------------------------------------------------------------------------ |
+| Keychron Launcher | Works                             | **Does not work**                                                              |
+| Your programs     | Do not work                       | Work                                                                           |
+| What the keys do  | What you set in Keychron Launcher | What your program does. Without a program: Esc, Shift + Tab, Windows + H, Enter |
+
+You need Chrome or Edge on a computer. In the panel "Your F4":
+
+- **Connect** shows which firmware your F4 has. It changes nothing on the F4. The browser sees the F4 with the other
+  firmware as another device, so you do this once for each firmware.
+- **Firmware** installs the Studio firmware, at your own risk. Before that, you save a copy of everything that is on the
+  F4. Keep that file: with it, the same button puts Keychron's firmware and your settings back, and the F4 works with
+  Keychron Launcher again.
+
+With the Studio firmware:
 
 - **Run on F4** starts your program, until you stop it or unplug the F4.
 - **Keep on F4** also starts it each time you plug in the F4, on any computer.

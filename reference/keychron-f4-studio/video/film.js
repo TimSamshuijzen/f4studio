@@ -33,7 +33,7 @@ async function part() {
   const c = await open(1536, ''), chat = await open(CHAT.width, 'chat.html');
   await chat.until("typeof chat === 'object' && document.readyState === 'complete'");
   await chat.eval("film.reply = " + JSON.stringify(script.ANSWER) + "; film.hold(); film.step(16)");
-  await c.until("typeof $ === 'function' && $('status').textContent === 'Running' && $('f4-status').textContent === 'Connected'");
+  await c.until("typeof $ === 'function' && $('status').textContent === 'Running' && $('f4-status').textContent === 'Ready'");
   // compile once for the F4, so that its library is ready: only the first program waits for that
   await c.eval("new Promise((r) => { f4Build = () => r(); compiler.postMessage({ forF4: true, text: code }); })");
   await c.eval(`{

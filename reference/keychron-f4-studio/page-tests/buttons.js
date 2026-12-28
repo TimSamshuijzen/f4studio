@@ -17,13 +17,16 @@ test(70, { setup: HID }, async (c) => {
     stopped: "$('stop').onclick()",
     loading: "setStatus('Loading the compiler…','busy')",
     'long status': "setStatus('12 errors, and a long text that does not fit in there at all, not on a phone and not on a desk','bad')",
-    connected: "f4={};f4State=0;f4Keeps=false;showF4('Connected','on')",
+    connected: "f4={};f4State=0;f4Keeps=false;showF4('Ready','ready')",
     'runs on F4': "f4={};f4State=RUNNING;showF4('Running','on')",
-    'can remove': "f4={};f4State=0;f4Keeps=true;showF4('Connected','on')",
+    'can remove': "f4={};f4State=0;f4Keeps=true;showF4('Ready','ready')",
     busy: "showF4('Compiling…','busy')",
     'on its way to the F4': "for (const id of ['f4-run', 'f4-keep']) startBar($(id)).show(.7)",
     'long F4 status': "showF4('Not connected, with a very long text in this place that cannot fit','bad')",
-    'not connected': "f4=null;f4State=0;f4Keeps=false;showF4('Not connected')",
+    'not connected': "f4=null;f4State=0;f4Keeps=false;showNoF4()",
+    'the firmware of Keychron': "f4Other={productName:KEYCHRON_NAME};showNoF4()",
+    'other firmware': "f4Other={productName:'x'};showNoF4()",
+    'unplugged again': 'f4Other=null;showNoF4()',
     'f4.h': 'showFile(true)',
     'another example': "load(EXAMPLES[5].code, 'x');cards[5].blur()",
     'own code': "code='x';paint();print('Line 1: wrong','error')",
@@ -45,12 +48,14 @@ test(70, { setup: HID }, async (c) => {
     await c.sleep(120);
     let first;
     const names = [];
+    const notes = []; // the texts below the title of Your F4 that are too long
     for (const [name, code] of Object.entries(states)) {
       if (code) await c.eval(code + ';1');
       await c.sleep(30);
       const now = await c.eval(
-        "JSON.stringify([...document.querySelectorAll('.bar button:not(#firmware *), #f4-firmware, #run, #stop, #status, #f4-status, .tabs button, .f4, #boards, .memory p, #clear, .card, nav > *, #output-copy')].map(b=>{const r=b.getBoundingClientRect();return [b.id||b.className.baseVal,Math.round(r.x*4)/4,Math.round((r.y+scrollY)*4)/4,Math.round(r.width*4)/4,Math.round(r.height*4)/4]}))",
+        "JSON.stringify([...document.querySelectorAll('.bar button:not(#firmware *), #f4-connect, #f4-firmware, #run, #stop, #status, #f4-status, .tabs button, .f4, #boards, .memory p, #clear, .card, nav > *, #output-copy')].map(b=>{const r=b.getBoundingClientRect();return [b.id||b.className.baseVal,Math.round(r.x*4)/4,Math.round((r.y+scrollY)*4)/4,Math.round(r.width*4)/4,Math.round(r.height*4)/4]}))",
       );
+      if (await c.eval("$('f4-note').scrollHeight > $('f4-note').clientHeight")) notes.push(name);
       first ??= now;
       if (now !== first) {
         names.push(
@@ -73,7 +78,7 @@ test(70, { setup: HID }, async (c) => {
       return bar.top - words.getBoundingClientRect().bottom + 4 > 0 && bar.bottom < button.bottom && bar.left > button.left && bar.right < button.right;
     })`);
     ok(`${w} x ${h}: the bar is below the words, in the button`, bars.every(Boolean), bars);
-    ok(`${w} x ${h}: everything fits`, fit.wide <= 0 && !fit.cut.length && fit.right <= w - 8, fit);
+    ok(`${w} x ${h}: everything fits`, fit.wide <= 0 && !fit.cut.length && !notes.length && fit.right <= w - 8, [fit, notes]);
     await c.shot(`${w}.png`);
   }
 });
