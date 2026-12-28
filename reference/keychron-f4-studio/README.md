@@ -24,6 +24,7 @@ The compiler is LLVM 23.1.5 (Clang, `ld.lld` and `wasm-ld`) as one WebAssembly p
 | `test_examples.js` | Compiles the examples of the page, for the simulator and for the F4, and tries most of them in the simulator. |
 | `test_loader.js` | Runs the program loader in an emulator, without the F4. |
 | `page-tests/` | Tests the page itself in Chrome: see [Test the page](#test-the-page). |
+| `video/` | Makes the video of F4 Studio: see [The video](#the-video). |
 | `page.js` | For `test_examples.js`, `test_loader.js` and `build_firmware.js`: takes the text blocks and the compiler worker out of the page. |
 
 ## The page
@@ -67,6 +68,41 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 - The four parts of `f4.js` need QEMU and the loader of [Test the loader without the F4](#test-the-loader-without-the-f4). They look for QEMU in `~/.cache/f4studio/qemu/qemu.sh`, in WSL. For another place, set `QEMU`, for example to `qemu-system-arm`.
 - The pictures that the tests make are in the folder `f4studio-tests` in the temporary folder of the computer.
 - To test another version of the page, set `INDEX` to that `index.html`.
+
+## The video
+
+`src/video/f4studio.mp4` shows F4 Studio in one long take of 77 seconds. The scripts in `video/` make it:
+
+```bash
+node video/make.js
+```
+
+This takes about an hour and a half, most of it for filming and for drawing the F4. It needs Node 22, Chrome with WebGPU, FFmpeg, and Python with `numpy`, `scipy` and `pillow`. The captions use the font Segoe UI, so make the video on Windows.
+
+- `node video/make.js quick` makes a rough version with 2 frames a second, to try a change.
+- `node video/make.js film edit` does only these steps. The steps are `pictures`, `wood`, `f4`, `film`, `edit`, `sound`, `video` and `check`.
+- `node video/make.js site` puts the video in `src/video/`.
+
+Everything else goes to the folder `f4studio-video` in the temporary folder of the computer. Filming needs about 4 GB there.
+
+What you see in the video:
+
+- **The page is the real one**, with its compiler and simulator, in a Chrome without a window. The clock of the page moves one frame at a time, so the video is smooth on a slow computer too. The compiler seems to need about half a second: that time is set in `inpage.js`.
+- **The connected F4 is made up.** It answers the page as the program loader does, checks the program that arrives, and runs the WebAssembly version of it. The keys go down at the moments in `script.js`. Nothing goes to a real F4.
+- **The picture of the F4 is a 3D rendering.** Its lights follow the program. The table comes from the photo in `src/img/`.
+- **The answer of the AI** is `page-tests/answers/lights.md`.
+
+| File | What it does |
+|---|---|
+| `make.js` | Does all steps. |
+| `script.js` | The sequence: what the mouse does, the camera, the captions, and the keys of the F4. |
+| `film.js`, `inpage.js` | Film the page, and move its clock. |
+| `render.js`, `f4/`, `wood.py` | Draw the F4 on the table with a path tracer. |
+| `pictures.js` | Draws the captions, the pointers, the title and the frame of the window. |
+| `compose.py`, `look.py` | The edit: put the camera, the captions and the F4 over the filmed page. |
+| `sound.py` | Calculates the sound. |
+| `check.py` | Counts the frames, and shows where the picture jumps. |
+| `chrome.js` | Starts Chrome and a small web server. |
 
 ## Programs on the F4
 
