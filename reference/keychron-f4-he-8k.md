@@ -54,7 +54,8 @@ The bootloader is a small program in the chip that can read and write its flash 
 does not work.
 
 1. Unplug the keypad.
-2. Hold the reset button. It is under the small hole in the plate, between the two front keys (`LD3` and `LD4`).
+2. Hold the reset button with a wooden toothpick. It is under the small hole in the plate, between the two front keys
+   (`LD3` and `LD4`).
 3. Plug the keypad in, and let go of the button.
 
 The keys do not work now. The USB ID shows in which mode the keypad is:

@@ -469,7 +469,7 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') + SAVER }, asy
         if (goal) {
           const drawing = await c.eval(`(() => {
             const svg = document.querySelector('#firmware svg'), { x, y, right, bottom } = svg.getBoundingClientRect();
-            const inside = [...svg.querySelectorAll('circle, text, #clip')].map((one) => one.getBoundingClientRect()).every((one) => one.x >= x && one.y >= y && one.right <= right && one.bottom <= bottom);
+            const inside = [...svg.querySelectorAll('circle, text, #toothpick')].map((one) => one.getBoundingClientRect()).every((one) => one.x >= x && one.y >= y && one.right <= right && one.bottom <= bottom);
             const words = document.createTreeWalker($('firmware-work'), NodeFilter.SHOW_TEXT), range = document.createRange(), under = [];
             while (words.nextNode()) {
               range.selectNodeContents(words.currentNode);
