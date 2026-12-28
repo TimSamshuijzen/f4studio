@@ -50,7 +50,7 @@ async function open({ width = 1440, height = 900, mobile = false, unpacks = fals
   const profile = fs.mkdtempSync(path.join(TEMPORARY, 'profile-'));
   const chrome = spawn(
     CHROME,
-    ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--mute-audio', '--hide-scrollbars=false', `--user-data-dir=${profile}`, 'about:blank'],
+    ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--mute-audio', `--user-data-dir=${profile}`, 'about:blank'],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
   process.on('exit', () => chrome.kill()); // also when a test takes too long

@@ -62,5 +62,20 @@ class F4 {
   check('volume up', f4.press(3, 3.5).slice(0, 2), ['media 233', 'media 0']);
   f4 = new F4(programs['AI prompts']);
   check('a sentence', f4.press(3, 2).length, 2 * 'Continue with the next step. '.length);
+  const art = examples.find(({ name }) => name === 'ASCII art').text;
+  const picture = /R"\(([^]*)\)"/.exec(art)[1], rows = picture.trim().split('\n');
+  check('the picture has straight sides', rows.filter((row) => row.length !== rows[0].length || !/^[|+].*[|+]$/.test(row)), []);
+  // Some editors add a second bracket or quote, and with US-International the keys ' " ` ~ ^ wait for the next key.
+  check('and only characters that each editor takes as they are', picture.match(/[^-+|/\\_.,=OY \n]/g), null);
+  f4 = new F4(programs['ASCII art']);
+  f4.run(10, [0, 0, 0, 0]);
+  check('it waits with a red light', f4.lights.map(([colour]) => colour)[2], 0xFF0000);
+  f4.press(2, 3.5);
+  check('green while it types', f4.lights[2][0], 0x00FF00);
+  let ms = 0;
+  for (; f4.lights[2][0] === 0x00FF00 && ms < 10000; ms++) f4.run(1, [0, 0, 0, 0]);
+  check('red again after the last character', [f4.lights[2][0], f4.sent.length], [0xFF0000, 2 * picture.length]);
+  f4.run(1000, [0, 0, 0, 0]);
+  check('and then it types nothing more', f4.sent.length, 2 * picture.length);
   finish();
 })();

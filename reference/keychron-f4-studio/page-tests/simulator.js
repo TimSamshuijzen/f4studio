@@ -84,6 +84,24 @@ test(80, {}, async (c) => {
     (await c.sent()).some((x) => /^Volume down×[5-9]|^Volume down×\d\d/.test(x)) && (await c.sent()).some((x) => x.startsWith('Scroll ↓')),
     await c.sent(),
   );
+  // the ASCII art: the whole cat appears, with straight lines, and the buttons and keys stay in their place
+  await c.eval("$('clear').click(); load(EXAMPLES[7].code, 'ASCII art')");
+  await c.until("$('status').textContent === 'Running'");
+  await c.sleep(200);
+  const light = () => c.eval("keys[2].key.style.getPropertyValue('--c')");
+  const places = () => c.eval("['#run', '#stop', '#clear', '#boards', '.key:nth-child(3) .cap'].map((x) => { const b = document.querySelector(x).getBoundingClientRect(); return [b.x, b.y]; }).join()");
+  const before = await places();
+  ok('the front left key is red', (await light()) === '#ff0000', await light());
+  await c.mouse('mousePressed', ...at(2, 3));
+  await c.sleep(150);
+  await c.mouse('mouseReleased', ...at(2, 3));
+  ok('green while it types', (await light()) === '#00ff00', await light());
+  await c.until("keys[2].key.style.getPropertyValue('--c') === '#ff0000'");
+  await c.sleep(50);
+  ok('the cat is typed, and the key is red again', await c.eval("$('typed').textContent === /R\"\\(([^]*)\\)\"/.exec(code)[1] && $('typed').textContent.length > 700"), await c.text('typed'));
+  ok('one line on the screen for each line of the cat', await c.eval("Math.round($('typed').getBoundingClientRect().height / parseFloat(getComputedStyle($('typed')).lineHeight)) === $('typed').textContent.trimEnd().split('\\n').length"), 0);
+  ok('the column scrolls, and nothing moved', (await c.eval("(({ scrollHeight, clientHeight }) => scrollHeight > clientHeight)(document.querySelector('.try'))")) && before === (await places()), [before, await places()]);
+  await c.shot('cat.png');
   // typing code, with errors
   await c.eval(
     "$('source').focus(); $('source').setSelectionRange(0, code.length); document.execCommand('insertText', false, '#include \"f4.h\"\\n\\nvoid loop(void) {')",

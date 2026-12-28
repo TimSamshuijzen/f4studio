@@ -20,8 +20,8 @@ test(80, {}, async (c) => {
   await c.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] });
   await c.running();
   // the gallery
-  ok('seven cards, the first is lit', (await c.eval('cards.length')) === 7 && (await lit()) === '0', await lit());
-  ok('each card has its own look', (await c.eval('EXAMPLES.every(x => LOOKS[x.name])')) && (await c.eval('Object.keys(LOOKS).length')) === 7, 0);
+  ok('eight cards, the first is lit', (await c.eval('cards.length')) === 8 && (await lit()) === '0', await lit());
+  ok('each card has its own look', (await c.eval('EXAMPLES.every(x => LOOKS[x.name])')) && (await c.eval('Object.keys(LOOKS).length')) === 8, 0);
   ok('each icon exists', await c.eval('[...Object.values(LOOKS).flat().map(x=>x[0]), ...IDEAS.map(x=>x[1])].every(n => !n || ICONS[n])'), 0);
   await c.click('.card:nth-child(4)');
   await c.running();
