@@ -15,7 +15,10 @@ To restore:
 3. Unplug it and plug it in again.
 
 Tested on 2026-12-27: this backup was written to the keypad and read back, and was identical. All keys and
-lights worked afterwards. The keypad still had its original firmware at that moment. Restoring over other
-firmware, such as the QMK build in keychron-f4-he-8k-qmk, has not been tested yet.
+lights worked afterwards. The keypad still had its original firmware at that moment.
+
+It was also restored over other firmware: the page of F4 Studio put it back in place of the Studio firmware (the
+QMK build in keychron-f4-he-8k-qmk, with a loader for programs), and read it back without differences. The keypad
+started by itself with the original firmware.
 
 Only for this keypad. Never use the "unprotect" or "mass-erase" options.
