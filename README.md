@@ -35,7 +35,7 @@ You need Chrome or Edge on a computer. In the panel "Your F4":
   F4. Keep that file: with it, the same button puts Keychron's firmware and your settings back, and the F4 works with
   Keychron Launcher again.
 
-With the Studio firmware:
+These buttons work when your F4 has the Studio firmware:
 
 - **Run on F4** starts your program, until you stop it or unplug the F4.
 - **Keep on F4** also starts it each time you plug in the F4, on any computer.

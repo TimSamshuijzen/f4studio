@@ -143,7 +143,7 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') + SAVER }, asy
         (await buttons()) === '',
       await buttons(),
     );
-    ok('and Run on F4 is ready again', (await c.text('f4-status')) === 'Keychron firmware' && !(await c.eval('f4Busy')), await c.text('f4-status'));
+    ok('and Run on F4 now waits for the Studio firmware', (await c.text('f4-status')) === 'Keychron firmware' && (await c.eval("!f4Busy && $('f4-run').disabled")), await c.text('f4-status'));
     await c.shot('choice.png');
     const closeAt = () => c.eval("[...$('firmware').querySelectorAll('button')].filter((x) => x.textContent === 'Close' && x.checkVisibility({ visibilityProperty: true })).map((x) => { const b = x.getBoundingClientRect(); return [b.x, b.y].map(Math.round).join(); }).join(' ')");
     const closes = [await closeAt()];

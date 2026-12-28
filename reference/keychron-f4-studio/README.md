@@ -109,7 +109,7 @@ What you see in the video:
 
 ## Programs on the F4
 
-The page sends a program to the F4 over WebHID, so this works in Chrome and Edge on a computer. The connection is the raw HID connection that VIA uses too. The page only talks to a keypad with the USB name "Keychron F4 Studio": that is the firmware with the program loader. Of an F4 with another name, it only shows which firmware it has.
+The page sends a program to the F4 over WebHID, so this works in Chrome and Edge on a computer. The connection is the raw HID connection that VIA uses too. The page only talks to a keypad with the USB name "Keychron F4 Studio": that is the firmware with the program loader. Of an F4 with another name, it only shows which firmware it has. **Run on F4** and **Keep on F4** are then disabled, and **Firmware** is the white button, because that is the next step.
 
 A browser gives a page only the devices that the user chose, and Chrome knows them by their serial number. The F4 has another serial number with the Studio firmware than with Keychron's: the same one, with eight zeros after it. So the user chooses the same F4 once with each firmware, with **Connect**. After that, the page sees it by itself.
 

@@ -230,24 +230,29 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         await c.click('#f4-connect');
         await status('Keychron firmware');
         ok('Connect, with the firmware of Keychron: only shows that', (await c.eval("!mock.device.opened && !$('firmware').open")) && /\| true \| Works with Keychron Launcher/.test(await panel()), await panel());
+        const next = () => c.eval("[...document.querySelectorAll('#f4-bar .main:enabled')].map((x) => x.textContent).join()"); // the white button
+        ok('no Run on F4 and no Keep on F4: Firmware comes first', (await shown()) === '' && (await next()) === 'Firmware', [await shown(), await next()]);
         await go();
+        await go('f4-keep');
+        ok('a click on them does nothing', await c.eval("!f4Busy && !$('firmware').open"));
+        await c.click('#f4-firmware');
         await c.until("$('firmware').open");
         const marks = await c.eval("['has-keychron', 'has-studio'].map((id) => $(id).textContent).join() + ['firmware-to-keychron', 'firmware-to-studio'].map((id) => $(id).disabled)");
-        ok('Run on F4: first the choice', marks === 'On your F4 now,true,false' && (await c.eval("goal === ''")), marks);
+        ok('Firmware: first the choice', marks === 'On your F4 now,true,false' && (await c.eval("goal === ''")), marks);
         await c.click('#firmware-choice [data-close]');
         ok(
           'other firmware: not opened, and no second question of the browser',
-          (await c.eval('!mock.device.opened && mock.asked === 2')) && (await c.eval("!$('f4-run').disabled && !f4Busy")),
+          (await c.eval('!mock.device.opened && mock.asked === 2')) && (await shown()) === '',
           await c.eval('mock.asked'),
         );
         await c.eval('mock.unplug()');
-        ok('unplugged', (await panel()).startsWith('Not connected | false'), await panel());
+        ok('unplugged', (await panel()).startsWith('Not connected | false') && (await shown()) === 'Run on F4,Keep on F4' && (await next()) === 'Run on F4', [await panel(), await shown(), await next()]);
         await c.eval('mock.plug()');
         await status('Keychron firmware');
-        ok('plugged in: seen by itself', true);
+        ok('plugged in: seen by itself', (await shown()) === '', await shown());
         await c.eval("mock.unplug(); mock.name = 'Keychron F4 HE 8K QMK'; mock.plug()");
         await status('Other firmware');
-        ok('another firmware', (await panel()).includes('needs the Studio firmware'), await panel());
+        ok('another firmware', (await panel()).includes('first install the Studio firmware') && (await shown()) === '' && (await next()) === 'Firmware', [await panel(), await shown()]);
         console.log('      ', await c.text('output'));
         await c.shot('other.png');
         await c.eval("mock.unplug(); mock.granted = false; mock.name = 'Keychron F4 Studio'; mock.plug()");
@@ -293,6 +298,11 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         await c.sleep(1200);
         await go('f4-stop');
         await status('Ready');
+        // each answer about the state now has version 9
+        await c.eval("{ const answer = mock.answer; mock.answer = (hex) => answer(hex.startsWith('f401') ? 'f40109' + hex.slice(6) : hex); }");
+        await c.eval('mock.unplug(); mock.plug()');
+        await status('Other firmware');
+        ok('the Studio firmware for another version of the page: Firmware comes first', (await shown()) === '' && (await next()) === 'Firmware', [await shown(), await next()]);
       } else if (part === 'wrong') {
         await go();
         await status('Running', 15000);

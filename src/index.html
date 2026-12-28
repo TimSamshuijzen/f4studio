@@ -90,6 +90,7 @@
   #f4-bar .bar { flex: 1; display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 11px 10px; padding: 7px 12px 10px; }
   #f4-bar .bar .button { position: relative; height: clamp(38px, 5.8vh, 46px); padding: 0 6px; font-size: 15px; }
   #f4-bar .bar .button svg { width: 18px; height: 18px; }
+  #f4-firmware.main:not(:disabled) svg { color: #2468bd; }
 
   /* In the button that you clicked: how far the program is on its way to the F4. --done: 0 to 1 */
   .progress { --done: 0; position: absolute; inset: auto 10px 5px; height: 4px; border-radius: 2px; background: #00000026; color: #1f9d50; }
@@ -2342,7 +2343,8 @@ function startCompiler() {
     if (data.ready) {
       ready = true;
       llvm = data.llvm;
-      for (const id of ['run', 'f4-run', 'f4-keep', 'f4-firmware']) $(id).disabled = false;
+      $('run').disabled = false;
+      showF4Buttons();
       run(heading);
     }
     if (data.forF4) {
@@ -2848,13 +2850,23 @@ function askF4(command, bytes, time = 2000) {
 const firmwareOfF4 = () => (f4 ? 'studio' : !f4Other ? '' : f4Other.productName === KEYCHRON_NAME ? 'keychron' : 'other');
 const F4_NOTES = {
   '': 'Programs need the Studio firmware. Keychron Launcher does not work with it.',
-  keychron: 'Works with Keychron Launcher. To run programs, this F4 needs the Studio firmware.',
-  other: 'To run programs, this F4 needs the Studio firmware.',
+  keychron: 'Works with Keychron Launcher. To run programs, first install the Studio firmware.',
+  other: 'This F4 has other firmware. To run programs, first install the Studio firmware.',
   studio: 'Has the Studio firmware. To use Keychron Launcher again, click Firmware.',
 };
 
+// With other firmware, an F4 cannot run programs. Then the first thing to do is Firmware, so that is the white button.
+function showF4Buttons() {
+  const other = ['keychron', 'other'].includes(firmwareOfF4());
+  $('f4-run').disabled = $('f4-keep').disabled = !ready || other;
+  $('f4-firmware').disabled = !ready;
+  $('f4-run').classList.toggle('main', !other);
+  $('f4-firmware').classList.toggle('main', other);
+}
+
 function showF4(text, kind = '') {
   const firmware = firmwareOfF4();
+  showF4Buttons();
   $('f4-status').textContent = text;
   $('f4-status').className = `status ${kind}`;
   $('f4-note').textContent = F4_NOTES[firmware];
@@ -2877,9 +2889,10 @@ async function openF4(device) {
   device.oninputreport = (event) => f4Answer(new Uint8Array(event.data.buffer));
   f4 = device;
   const status = await inTurn(() => askF4(STATUS));
-  if (status[2] !== VERSION) {
+  if (status[2] !== VERSION) {  // Studio firmware for another version of this page
     f4 = null;
-    throw new Error('the firmware of this F4 is for another version of this page. Click Firmware to install it again');
+    f4Other = device;
+    return showNoF4();
   }
   followF4(status);
 }
@@ -2982,9 +2995,11 @@ async function runOnF4(keep) {
   f4Busy = true;
   let bar;
   try {
-    if (!f4 && !f4Other) await chooseF4();
-    if (f4Other) openFirmware();  // it cannot run programs yet
-    if (!f4) return;
+    if (!f4) await chooseF4();
+    if (!f4) {
+      if (f4Other) openFirmware();  // it cannot run programs yet
+      return;
+    }
     showF4('Compiling…', 'busy');
     bar = startBar($(keep ? 'f4-keep' : 'f4-run'));
     bar.show(.4);
@@ -3358,7 +3373,6 @@ navigator.usb?.addEventListener('disconnect', ({ device }) => {
 
 if (navigator.hid) {
   $('f4-bar').hidden = false;
-  $('f4-run').disabled = $('f4-keep').disabled = $('f4-firmware').disabled = true;  // until the compiler is ready
   navigator.hid.addEventListener('connect', () => findF4().catch(() => {}));
   navigator.hid.addEventListener('disconnect', ({ device }) => {
     if (device === f4Other) f4Other = null;
