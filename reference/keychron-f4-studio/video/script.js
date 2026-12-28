@@ -81,7 +81,7 @@ module.exports = async (a) => {
   await a.move('#vibe-open', 1.35); await a.wait(.45); await a.click();
   a.cam(768, 432, 1.17, 2.2);
   await a.wait(.7);
-  await a.click('#vibe-ideas button:nth-child(4)', .9); await a.wait(.9);
+  await a.click('#vibe-ideas button:nth-child(5)', .9); await a.wait(.9);
   a.cam(768, 445, 1.24, 3);
   await a.click('#vibe-copy', 1.0);
   await a.wait(.45); await a.carry('page', 'chat');

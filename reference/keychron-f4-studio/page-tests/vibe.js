@@ -62,15 +62,30 @@ test(80, {}, async (c) => {
   await c.running();
   await c.click('#vibe-open');
   ok('VIBE opens', await isOpen('vibe'), 0);
-  await c.click('#vibe-ideas button:nth-child(3)');
-  const idea = await c.eval('IDEAS[2][3]');
+  const chosen = () => c.eval("ideaButtons.filter((x) => x.getAttribute('aria-pressed') === 'true').map((x) => x.querySelector('b').textContent).join()");
+  const isBlank = async () => (await chosen()) === 'Your idea' && (await c.eval("$('vibe-idea').value === '' && $('vibe-copy').disabled"));
+  ok('with an empty idea of your own', (await isBlank()) && (await c.eval('ideaButtons[0].offsetTop < ideaButtons[1].offsetTop')), await chosen());
+  ok('the steps and the note are below the prompt', await c.eval(`(() => {
+    const box = (id) => $(id).getBoundingClientRect(), prompt = box('vibe-prompt');
+    return prompt.bottom < box('vibe-copy').top && box('vibe-copy').bottom < box('vibe-paste').top && box('vibe-paste').bottom < box('vibe-note').top
+      && ['vibe-copy', 'vibe-paste', 'vibe-note'].every((id) => box(id).left === prompt.left);
+  })()`), 0);
+  await c.click('#vibe-ideas button:nth-child(4)');
+  const idea = await c.eval('IDEAS[3][3]');
   ok(
     'an idea',
     (await c.eval("$('vibe-idea').value")) === idea &&
       (await c.text('vibe-mark')) === idea &&
-      (await c.eval("ideaButtons.map(k=>k.getAttribute('aria-pressed')).join()")) === 'false,false,true,false',
+      (await chosen()) === 'Video',
     0,
   );
+  await c.click('#vibe [data-close]');
+  await c.click('#vibe-open');
+  ok('a ready idea is gone when VIBE opens again', await isBlank(), await chosen());
+  await c.click('#vibe-ideas button:nth-child(2)');
+  await c.click('#vibe-ideas button:nth-child(1)');
+  ok('Your idea: empty, and ready to type', (await isBlank()) && (await c.eval("document.activeElement === $('vibe-idea')")), await chosen());
+  await c.click('#vibe-ideas button:nth-child(2)');
   await c.click('#vibe-clear');
   ok(
     'Clear',
@@ -82,7 +97,7 @@ test(80, {}, async (c) => {
     await c.key('keyDown', x, '', 0, 0, x);
     await c.key('keyUp', x, '', 0);
   }
-  ok('typing an idea', (await c.text('vibe-mark')) === 'qwas <b>&' && !(await c.eval("$('vibe-copy').disabled")), await c.text('vibe-mark'));
+  ok('typing an idea', (await chosen()) === 'Your idea' && (await c.text('vibe-mark')) === 'qwas <b>&' && !(await c.eval("$('vibe-copy').disabled")), await c.text('vibe-mark'));
   ok('it presses no key', (await c.eval('target.join()')) === '0,0,0,0', 0);
   const before = await c.box('#vibe-copy');
   await c.click('#vibe-copy');
@@ -144,8 +159,8 @@ test(80, {}, async (c) => {
   await c.eval("$('source').blur()");
   await c.click('#vibe-open');
   ok(
-    'the idea stays',
-    (await c.eval("$('vibe-idea').value")) === 'qwas <b>&' && !/no program/.test(await c.text('vibe-note')),
+    'your own idea stays',
+    (await c.eval("$('vibe-idea').value")) === 'qwas <b>&' && (await chosen()) === 'Your idea' && !/no program/.test(await c.text('vibe-note')),
     await c.text('vibe-note'),
   );
   ok('normal text goes in the idea', (await c.eval(paste('a new idea', "$('vibe-idea')"))) === true && (await isOpen('vibe')), 0);

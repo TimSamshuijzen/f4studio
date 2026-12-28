@@ -22,7 +22,7 @@ test(75, {}, async (c) => {
       name,
       (await c.eval(
         "code === EXAMPLES[0].code && EXAMPLES[0].name === 'My program' && $('source').value === code && cards[0].getAttribute('aria-pressed') === 'true'" +
-          " && $('vibe-idea').value === IDEAS[0][3] && $('vibe-mark').textContent === IDEAS[0][3]",
+          " && $('vibe-idea').value === '' && ideaButtons[0].getAttribute('aria-pressed') === 'true'",
       )) && (await c.text('output')) === '',
       [await c.eval('code'), await c.eval("$('vibe-idea').value"), await c.text('output')],
     );
@@ -68,10 +68,10 @@ test(75, {}, async (c) => {
 
   // the idea in VIBE
   await c.click('#vibe-open');
-  await c.click('#vibe-clear');
+  await c.click('#vibe-ideas button:nth-child(1)');
   await type('y');
   ok('an own idea', (await c.text('vibe-mark')) === 'y', await c.text('vibe-mark'));
   await isEmpty('it is not stored');
   await again();
-  await atStart('after a reload: My program and the first idea');
+  await atStart('after a reload: My program and no idea');
 });
