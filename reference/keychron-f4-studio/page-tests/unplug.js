@@ -26,4 +26,18 @@ test(55, { setup: HID }, async (c) => {
   ok('no answer after unplugging', (await state()) === 'Not connected,true,0,true', await state());
   await c.eval(`${plug} window.gone = true; inTurn(lookAtF4).catch(showNoAnswer)`).catch(() => {});
   ok('no answer, but still plugged in', (await c.eval("$('f4-status').textContent")) === 'No answer', await state());
+
+  // on its way to the F4: the program arrives, but the F4 does not say that it runs
+  await c.eval(`${plug} window.gone = false; device.sendReport = async (id, data) => {
+    if (data[1] === BEGIN) setTimeout(() => f4Answer(new Uint8Array([0xF4, BEGIN, ...Array(30).fill(0)])));
+    if (data[1] === START) window.arrived = true;
+  }; $('f4-keep').click()`);
+  await c.until('window.arrived');
+  const bar = () => c.eval("['f4-run', 'f4-keep'].map((id) => $(id).querySelector('.progress')?.style.getPropertyValue('--done') ?? '-').join()");
+  ok('the bar waits for the answer', (await bar()) === '-,0.9', await bar());
+  await c.eval('on.disconnect({ device })');
+  await c.until('!f4Busy', 1000);
+  ok('unplugged on its way', (await state()) === 'Not connected,true,0,true' && (await c.text('output')).includes('the F4 was unplugged'), await c.text('output'));
+  await c.sleep(1200);
+  ok('then the bar is gone', (await bar()) === '-,-', await bar());
 });

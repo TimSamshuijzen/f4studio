@@ -60,9 +60,9 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 | `vibe.js` | The gallery, About, VIBE, a file that you drop on the page, and Copy in Output. |
 | `vibe_answers.js` | Four programs that an AI wrote with the prompt of VIBE (`answers/`). |
 | `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `enter`: the Enter key of the F4 must not press a button of the page again. |
-| `unplug.js` | The F4 is unplugged between a question of the page and the answer. |
+| `unplug.js` | The F4 is unplugged between a question of the page and the answer, also while a program is on its way. |
 | `firmware.js install`, `wrong`, `again`, `look` | The Firmware window, with a made-up bootloader that is as strict as the real one. |
-| `buttons.js` | No button moves or changes its size, in 14 states and at 8 sizes of the window. |
+| `buttons.js` | No button moves or changes its size, in 16 states and at 8 sizes of the window. The bar in Run on F4 and Keep on F4 fits. |
 | `look.js desk`, `phone`, `broken`, `nohid` | Everything fits, a phone with two fingers, no compiler, and a browser without WebHID. |
 | `flood.js` | How busy the page is when a program prints 1000 lines a second. |
 | `live.js https://f4stud.io` | The page online is the same as `src/`, and works. Not part of `all.js`. |
@@ -113,6 +113,7 @@ The page sends a program to the F4 over WebHID, so this works in Chrome and Edge
 
 - **Run on F4**: the program runs from RAM, until you stop it or unplug the F4.
 - **Keep on F4**: the F4 also keeps the program in flash, and starts it when you plug it in. Hold the front right key while you plug in the F4 to skip this once.
+- A bar in the button that you clicked shows the steps: compile, send, and the answer of the F4. With **Run on F4**, most programs are there in about a tenth of a second. The bar moves more slowly, so that you can see it, but nothing waits for it.
 - While a program runs, the normal key layout and lights are off. After **Stop** they are back.
 
 | Memory | For |

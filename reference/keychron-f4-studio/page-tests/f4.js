@@ -338,6 +338,8 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         );
         await go('f4-keep');
         await output('Kept on the F4');
+        const bars = await c.eval("['f4-run', 'f4-keep'].map((id) => $(id).querySelector('.progress')?.style.getPropertyValue('--done') ?? '-').join()");
+        ok('the bar in Keep on F4 is full', bars === '-,1', bars);
         await output('F4: start 0');
         await c.shot('kept.png');
         await press(3);

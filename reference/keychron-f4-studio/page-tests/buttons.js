@@ -21,6 +21,7 @@ test(70, { setup: HID }, async (c) => {
     'runs on F4': "f4={};f4State=RUNNING;showF4('Running','on')",
     'can remove': "f4={};f4State=0;f4Keeps=true;showF4('Connected','on')",
     busy: "showF4('Compiling…','busy')",
+    'on its way to the F4': "for (const id of ['f4-run', 'f4-keep']) startBar($(id)).show(.7)",
     'long F4 status': "showF4('Not connected, with a very long text in this place that cannot fit','bad')",
     'not connected': "f4=null;f4State=0;f4Keeps=false;showF4('Not connected')",
     'f4.h': 'showFile(true)',
@@ -65,6 +66,13 @@ test(70, { setup: HID }, async (c) => {
       "({wide:Math.max(...[document.documentElement, document.querySelector('.tabs')].map(e=>e.scrollWidth-e.clientWidth)), cut:[...document.querySelectorAll('.bar .button, .small')].filter(b=>b.scrollWidth>b.clientWidth&&b.offsetWidth).map(b=>b.id), right:[...document.querySelectorAll('.bar .button:not(#firmware *)')].map(b=>Math.round(b.getBoundingClientRect().right)).reduce((a,b)=>Math.max(a,b))})",
     );
     ok(`${w} x ${h}: nothing moves`, !names.length, names);
+    // 4: the box of the words is larger than the letters
+    const bars = await c.eval(`['f4-run', 'f4-keep'].map((id) => {
+      const words = document.createRange(), button = $(id).getBoundingClientRect(), bar = $(id).querySelector('.progress').getBoundingClientRect();
+      words.selectNodeContents([...$(id).childNodes].find((one) => one.nodeType === 3));
+      return bar.top - words.getBoundingClientRect().bottom + 4 > 0 && bar.bottom < button.bottom && bar.left > button.left && bar.right < button.right;
+    })`);
+    ok(`${w} x ${h}: the bar is below the words, in the button`, bars.every(Boolean), bars);
     ok(`${w} x ${h}: everything fits`, fit.wide <= 0 && !fit.cut.length && fit.right <= w - 8, fit);
     await c.shot(`${w}.png`);
   }
