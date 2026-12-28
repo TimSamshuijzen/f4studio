@@ -233,7 +233,7 @@
   .about pre { margin: 12px 0 0; padding: 12px 16px; overflow: auto; border-radius: 9px; background: var(--code); font: 13px/1.6 var(--mono); }
   .about kbd, .steps kbd { padding: 1px 6px; border: 1px solid #596166; border-bottom-width: 2px; border-radius: 5px; background: #3b4246; font: 12px var(--mono); }
 
-  /* ---- VIBE: the light of the four keys shines from behind its button and its window ---- */
+  /* ---- VIBE: the light of the four keys shines from behind its button and, softly, its window ---- */
 
   .vibe-key { position: relative; z-index: 0; flex: none; align-self: center; height: 24px; margin: 0 17px 0 auto; padding: 0 14px 1px; border: 0; border-radius: 7px; background: linear-gradient(#fff, #e3e0dc); color: #1d2022; font-size: 12px; font-weight: 700; letter-spacing: .09em; cursor: pointer; box-shadow: inset 0 0 0 1.5px #fff, inset 0 -3px 3px #0000001f; transition: transform .06s; }
   .vibe-key::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: inherit; }
@@ -246,28 +246,42 @@
     @keyframes turn { to { --turn: 360deg; } }
   }
 
-  #vibe { width: 1120px; box-shadow: -14px -14px 60px -18px #ff3b3bb8, 14px -14px 60px -18px #ffb800a0, -14px 14px 60px -18px #2f6bffc8, 14px 14px 60px -18px #1fd655a0; }
+  /* The window is light, with colours of its own. White is what you use: your text, the chosen idea, and the buttons */
+  #vibe {
+    color-scheme: light;
+    --text: #33383b; --quiet: #63696c; --line: #e3dfd8; --red: #b3322a; --yellow: #a97916;
+    width: 1120px; border-color: transparent; background: #f8f6f2; scrollbar-color: #cbc6bd transparent;
+    box-shadow: -14px -14px 60px -18px #ff3b3b40, 14px -14px 60px -18px #ffb80033, -14px 14px 60px -18px #2f6bff4d, 14px 14px 60px -18px #1fd65533;
+  }
+  #vibe * { scrollbar-color: inherit; }
+  #vibe :focus-visible { outline-color: var(--yellow); }
+  #vibe .head { border-color: var(--line); background: inherit; }
+  #vibe .button { background: #fff; color: var(--text); box-shadow: inset 0 0 0 1px #dcd7cf, 0 1px 3px #4a3f2a14; }
+  #vibe .button:not(:disabled):hover { background: #fffdf8; box-shadow: inset 0 0 0 1px #c9c2b6, 0 2px 6px #4a3f2a1f; }
+  #vibe .button:not(:disabled):active { transform: translateY(1px); box-shadow: inset 0 0 0 1px #c9c2b6; }
+  #vibe .button:disabled { background: none; color: #a19d96; box-shadow: inset 0 0 0 1px var(--line); }
   #vibe h3 { display: flex; align-items: center; justify-content: space-between; height: 28px; margin: 0 0 9px; font-size: 14px; font-weight: 600; }
   .vibe { display: grid; grid-template-columns: 214px minmax(0, 1fr) minmax(0, 1.12fr); gap: 26px; padding: 18px 24px 22px; }
   #vibe-ideas { display: grid; gap: 7px; }  /* a list, and not like the keys of an F4: you choose with the mouse, not on the F4 */
-  .idea { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 0 12px; padding: 8px 10px 9px 13px; border: 1px solid #454c50; border-radius: 9px; background: #363c40; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
+  .idea { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 0 12px; padding: 8px 10px 9px 13px; border: 1px solid transparent; border-radius: 9px; background: none; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
   .idea svg { grid-row: span 2; width: 22px; height: 22px; fill: none; stroke: var(--quiet); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
   .idea b { font-size: 13.5px; font-weight: 600; }
   .idea small { color: var(--quiet); font-size: 12px; line-height: 16px; }
-  .idea:hover { border-color: #5f686d; background: #3f464a; }
-  .idea[aria-pressed=true] { border-color: var(--yellow); background: #444b4f; }
+  .idea:hover { background: #efebe4; }
+  .idea[aria-pressed=true] { border-color: #dcc48d; background: #fff; box-shadow: 0 1px 4px #4a3f2a14; }
   .idea[aria-pressed=true] svg { stroke: var(--yellow); }
   .vibe section { display: flex; flex-direction: column; }
-  #vibe-idea, #vibe-prompt { width: 100%; margin: 0; padding: 12px 15px; border: 0; border-radius: 9px; overflow: auto; }
-  #vibe-idea { flex: 1; min-height: 230px; resize: none; background: #f7f6f3; color: #1f2224; font: 15px/1.55 system-ui, "Segoe UI", sans-serif; }
-  #vibe-idea::placeholder { color: #6d7174; }
-  #vibe-prompt { height: clamp(230px, 46vh, 400px); background: var(--code); color: #b9bfc1; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-  #vibe-prompt mark { border-radius: 3px; background: #f5c45130; color: #ffe0a0; box-shadow: 0 0 0 2px #f5c45130; }
+  #vibe-idea, #vibe-prompt { width: 100%; margin: 0; padding: 12px 15px; border: 1px solid var(--line); border-radius: 9px; overflow: auto; }
+  #vibe-idea { flex: 1; min-height: 230px; resize: none; background: #fff; color: var(--text); font: 15px/1.55 system-ui, "Segoe UI", sans-serif; }
+  #vibe-idea:focus-visible { outline: 1px solid #c9a24d; outline-offset: -1px; box-shadow: 0 0 0 4px #e9c46a2e; }
+  #vibe-idea::placeholder { color: #717678; }
+  #vibe-prompt { height: clamp(230px, 46vh, 400px); background: #f3f0ea; color: #5d6265; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  #vibe-prompt mark { border-radius: 3px; background: #fbeecb; color: #5c4a1c; box-shadow: 0 0 0 2px #fbeecb; }
   .steps { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 12px 14px; margin: 16px 0 0; padding: 0; list-style: none; }
   .steps li { display: flex; align-items: center; gap: 14px; }
-  .steps li:nth-child(even)::before { content: ""; flex: none; width: 8px; height: 8px; border: solid #7b8387; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+  .steps li:nth-child(even)::before { content: ""; flex: none; width: 8px; height: 8px; border: solid #b5afa4; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
   .steps .button { width: 172px; }
-  .steps .button svg { color: #1f9d50; }
+  .steps .button:not(:disabled) svg { color: #2f9a5b; }
   #vibe-note { min-height: calc(3 * 1.45em); margin: 14px 0 0; color: var(--quiet); font-size: 13px; }  /* room for the longest text */
   #vibe-note.bad { color: var(--red); }
 
