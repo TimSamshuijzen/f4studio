@@ -19,7 +19,7 @@ const CHROME =
     process.platform
   ] ??
   'google-chrome';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.gz': 'application/gzip' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.gz': 'application/gzip', '.mp4': 'video/mp4' };
 const RUNNING = "typeof $ === 'function' && $('status').textContent === 'Running'"; // in the page: the program runs in the simulator
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -50,7 +50,7 @@ async function open({ width = 1440, height = 900, mobile = false, unpacks = fals
   const profile = fs.mkdtempSync(path.join(TEMPORARY, 'profile-'));
   const chrome = spawn(
     CHROME,
-    ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--hide-scrollbars=false', `--user-data-dir=${profile}`, 'about:blank'],
+    ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--mute-audio', '--hide-scrollbars=false', `--user-data-dir=${profile}`, 'about:blank'],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
   process.on('exit', () => chrome.kill()); // also when a test takes too long

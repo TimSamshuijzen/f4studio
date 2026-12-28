@@ -24,6 +24,7 @@ const TESTS = [
   'vibe',
   'buttons',
   'start',
+  'video',
   'firmware look',
   'look phone',
   'look broken',

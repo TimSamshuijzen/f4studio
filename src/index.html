@@ -222,7 +222,7 @@
   footer { flex: none; padding: 4px 16px 9px; color: var(--quiet); font-size: 12px; }
   footer a { color: inherit; }
 
-  /* ---- The windows: About, VIBE, and the firmware of the F4 ---- */
+  /* ---- The windows: Video, About, VIBE, and the firmware of the F4 ---- */
 
   dialog { overscroll-behavior: contain; max-width: calc(100vw - 20px); max-height: calc(100dvh - 20px); padding: 0; border: 1px solid #50575c; border-radius: 14px; background: #2f3437; color: var(--text); box-shadow: 0 20px 60px #000a; }
   dialog::backdrop { background: #0c0e0fb8; }
@@ -231,6 +231,11 @@
   .head h2 { font-size: 18px; }
   .head p { margin: 0; color: var(--quiet); }
   .head .button { margin-left: auto; }
+
+  /* As large as the page has room for, with some of the page around it */
+  #video { width: min(1920px, 100vw - 40px, (100dvh - 100px) * 16 / 9); }
+  #player { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+  #player:focus-visible { outline-offset: -2px; }  /* the window cuts off what is outside */
 
   /* About and VIBE are light, with colours of their own. White is what you use: your text, the chosen idea, and the buttons */
   :is(#about, #vibe) {
@@ -403,7 +408,7 @@
     footer { padding: 10px 12px 16px; }
   }
   @media (max-width: 440px) { .read-only { flex: 0 0 min-content; margin: 0 6px; padding: 1px 4px; font-size: 10px; letter-spacing: .02em; line-height: 11px; } }  /* in two lines */
-  @media (max-width: 380px) { .bar { gap: 5px; } .button:not(.small) { gap: 6px; padding: 0 9px; } .banner nav { gap: 6px; } .tabs [aria-pressed] { padding: 0 7px; } .read-only { margin: 0 3px; } .vibe-key { margin-right: 11px; } .flow text { font-size: 11px; } }
+  @media (max-width: 380px) { .bar { gap: 5px; } .button:not(.small) { gap: 6px; padding: 0 9px; } .banner nav { gap: 6px; } .banner .small { padding: 0 8px; } .tabs [aria-pressed] { padding: 0 7px; } .read-only { margin: 0 3px; } .vibe-key { margin-right: 11px; } .flow text { font-size: 11px; } }
   @media (pointer: coarse) {  /* a phone or a tablet */
     .code pre, .code textarea { font-size: 16px; line-height: 24px; }  /* a smaller text box makes an iPhone zoom in */
     .letter, .hint span { display: none; }
@@ -417,6 +422,7 @@
   <h1><b>F4</b> Studio</h1>
   <p>Code workstation for the Keychron F4 HE 8K keypad</p>
   <nav aria-label="About this page">
+    <button id="video-open" class="button small" aria-haspopup="dialog">Video</button>
     <button id="about-open" class="button small" aria-haspopup="dialog">About</button>
     <a class="button small" href="https://github.com/TimSamshuijzen/f4studio" target="_blank" rel="noopener" title="The source of this page, on GitHub" aria-label="GitHub"><svg><use href="#i-github"/></svg><span class="words">GitHub</span></a>
   </nav>
@@ -532,6 +538,12 @@
 </main>
 
 <input id="file" type="file" accept=".c,.h,.txt,text/plain" hidden>
+
+<!-- VIDEO -->
+<dialog id="video" aria-labelledby="video-title">
+  <header class="head"><h2 id="video-title">Video</h2><p>F4 Studio in less than three minutes</p><button class="button small" data-close>Close</button></header>
+  <video id="player" src="video/f4studio.mp4" preload="none" controls playsinline autofocus></video>
+</dialog>
 
 <!-- ABOUT -->
 <dialog id="about" aria-labelledby="about-title">
@@ -2167,11 +2179,15 @@ function showCard() { cards.forEach((card, index) => card.setAttribute('aria-pre
 
 // ---- The windows, and VIBE ----
 
-for (const name of ['about', 'vibe']) {
+const WINDOWS = ['video', 'about', 'vibe'];
+for (const name of WINDOWS) {
   $(`${name}-open`).onclick = () => { $(name).showModal(); $(name).scrollTop = 0; if (name === 'vibe') openVibe(); };
   $(name).querySelector('[data-close]').onclick = () => $(name).close();
   $(name).onpointerdown = (event) => { if (event.target === $(name)) $(name).close(); };  // a click beside the window
 }
+// The video plays while its window is open. The next time, it goes on from there.
+$('video-open').addEventListener('click', () => $('player').play().catch(() => {}));  // an error when you close the window before it plays
+$('video').onclose = () => $('player').pause();
 
 const IDEAS = [  // to start with in VIBE: a name, an icon, a short line, and the idea. The first one is empty, for your own
   ['Your idea', 'pen', 'Write it yourself', ''],
@@ -2232,7 +2248,7 @@ function programIn(text) {
   const blocks = [...text.matchAll(/^[ \t]*```[^\n]*\n([\s\S]*?)(?:^[ \t]*```|$(?![\s\S]))/gm)].map((match) => match[1]).filter(isProgram);
   return blocks.sort((a, b) => b.length - a.length)[0] ?? (isProgram(text) && !text.includes('```') ? /^(?:\/[/*]|#include)[\s\S]*\};?[ \t]*$/m.exec(text)?.[0] ?? text : undefined);
 }
-const closeWindows = () => { for (const name of ['about', 'vibe']) $(name).close(); };
+const closeWindows = () => { for (const name of WINDOWS) $(name).close(); };
 function takeAnswer(text) {
   const program = programIn(text ?? '')?.trim();
   if (!program) return false;

@@ -1,4 +1,5 @@
 {
+  "mimeTypes": { ".mp4": "video/mp4" },
   "responseOverrides": {
     "404": { "rewrite": "/error.html", "statusCode": 404 }
   }

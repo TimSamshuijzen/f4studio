@@ -58,6 +58,7 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 | `simulator.js` | The keys of the simulator, the editor, and programs that go wrong. |
 | `start.js` | What the page starts with, and that it stores no code and no idea in the browser. |
 | `vibe.js` | The gallery, About, VIBE, a file that you drop on the page, and Copy in Output. It also checks that the flow chart in About has the same steps as the Firmware window, and that its words and drawings fit in their boxes. |
+| `video.js` | The button Video and its window: the video plays, stops when the window closes, and fits in the page. |
 | `vibe_answers.js` | Four programs that an AI wrote with the prompt of VIBE (`answers/`). |
 | `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `enter`: the Enter key of the F4 must not press a button of the page again. |
 | `unplug.js` | The F4 is unplugged between a question of the page and the answer, also while a program is on its way. |
@@ -73,7 +74,7 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 
 ## The video
 
-`src/video/f4studio.mp4` shows F4 Studio in one long take of more than two and a half minutes. It starts with an F4 that has Keychron's firmware, and shows how the Studio firmware is installed on it. The scripts in `video/` make it:
+`src/video/f4studio.mp4` shows F4 Studio in one long take of more than two and a half minutes. The button **Video** of the page plays it. It starts with an F4 that has Keychron's firmware, and shows how the Studio firmware is installed on it. The scripts in `video/` make it:
 
 ```bash
 node video/make.js

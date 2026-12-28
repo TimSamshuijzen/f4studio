@@ -33,6 +33,10 @@ test(100, { width: 1366, height: 768 }, async (c) => {
   const nothing = await fetch(`${site}/nothing/here`);
   ok('an unknown address: 404, with the error page', nothing.status === 404 && (await nothing.text()).includes('Page not found'), nothing.status);
 
+  const film = await fetch(`${site}/video/f4studio.mp4`, { headers: { range: 'bytes=0-99' } });
+  const facts = [film.status, film.headers.get('content-type'), film.headers.get('content-range')];
+  ok('the video: in parts, as a video, and with the right size', facts.join() === `206,video/mp4,bytes 0-99/${fs.statSync(`${SRC}/video/f4studio.mp4`).size}`, facts);
+
   c.errors.length = 0;
   await c.send('Page.navigate', { url: `${site}/` });
   await c.sleep(500);
