@@ -27,13 +27,44 @@ test(80, {}, async (c) => {
   await c.running();
   ok('a card loads and runs', (await lit()) === '3' && /Loaded: Scroll and volume/.test(await c.text('output')), await c.text('output'));
   ok('and has no focus after a click', await c.eval('document.activeElement === document.body'), 0);
-  await c.eval("$('source').focus(); $('source').setSelectionRange(0,0)");
-  await c.key('keyDown', 'x', 'KeyX', 88, 0, 'x');
-  await c.key('keyUp', 'x', 'KeyX', 88);
-  ok('no card is lit for changed code', (await lit()) === '', await lit());
+  // My program: all code that is not one of the other examples
+  const change = async () => {
+    await c.eval("$('source').focus(); $('source').setSelectionRange(0,0)");
+    await c.tap(' ', 'Space', 32, ' ');
+  };
+  const card = async (number) => {
+    await c.click(`.card:nth-child(${number})`);
+    await c.running();
+  };
+  const shows = (number, text) => c.eval(`$('source').value === ${text} && code === ${text}`).then(async (same) => same && (await lit()) === String(number - 1));
+  await change();
+  ok('a changed example is My program', await shows(1, "' ' + EXAMPLES[3].code"), await lit());
   await c.eval("document.execCommand('undo')");
-  ok('undo lights it again', (await lit()) === '3', await lit());
+  ok('undo makes it the example again', await shows(4, 'EXAMPLES[3].code'), await lit());
   await c.eval("$('source').blur()");
+  await card(1);
+  ok('and My program is still the start program', await shows(1, 'EXAMPLES[0].code'), await lit());
+  await change();
+  await card(5);
+  ok('another example after own code', await shows(5, 'EXAMPLES[4].code'), await lit());
+  await card(6);
+  await card(1);
+  ok('My program gives the own code back', (await shows(1, "' ' + EXAMPLES[0].code")) && (await c.text('output')).startsWith('Loaded: My program.'), await code());
+  await card(1);
+  ok('also when it is in the editor already', await shows(1, "' ' + EXAMPLES[0].code"), await code());
+  await card(4);
+  await change();
+  await c.eval("document.execCommand('undo')");
+  await card(1);
+  ok('an example that was changed and put back does not replace it', await shows(1, "' ' + EXAMPLES[0].code"), await code());
+  await card(4);
+  await change();
+  await c.click('#tab-api');
+  ok('it stays My program behind f4.h', (await lit()) === '0', await lit());
+  await card(2);
+  ok('an example is never changed itself', await shows(2, 'EXAMPLES[1].code'), await lit());
+  await card(1);
+  ok('a changed example replaces it', await shows(1, "' ' + EXAMPLES[3].code"), await code());
   await c.eval('cards[5].focus()');
   await c.enter();
   ok('a card works with the keyboard', (await lit()) === '5', await lit());
@@ -60,6 +91,7 @@ test(80, {}, async (c) => {
   // vibe
   await c.eval('load(' + JSON.stringify(program('own')) + ", 'own')");
   await c.running();
+  ok('a loaded program is My program', (await lit()) === '0', await lit());
   await c.click('#vibe-open');
   ok('VIBE opens', await isOpen('vibe'), 0);
   const chosen = () => c.eval("ideaButtons.filter((x) => x.getAttribute('aria-pressed') === 'true').map((x) => x.querySelector('b').textContent).join()");

@@ -39,6 +39,8 @@ The compiler is LLVM 23.1.5 (Clang, `ld.lld` and `wasm-ld`) as one WebAssembly p
 
 Each example also has a picture in the gallery: the icons and the lights of its keys. That is `LOOKS` in the script of the page, by the name of the example.
 
+The first example, My program, is the code of the user: all code that is not one of the other examples. The page keeps it until it is closed or loaded again.
+
 Test the examples with `node test_examples.js`.
 
 ### Test the page
