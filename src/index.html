@@ -231,6 +231,20 @@
   .head p { margin: 0; color: var(--quiet); }
   .head .button { margin-left: auto; }
 
+  /* About and VIBE are light, with colours of their own. White is what you use: your text, the chosen idea, and the buttons */
+  :is(#about, #vibe) {
+    color-scheme: light;
+    --text: #33383b; --quiet: #63696c; --line: #e3dfd8; --red: #b3322a; --yellow: #a97916; --blue: #1f63b5; --green: #1c7a43;
+    border-color: transparent; background: #f8f6f2; scrollbar-color: #cbc6bd transparent;
+  }
+  :is(#about, #vibe) * { scrollbar-color: inherit; }
+  :is(#about, #vibe) :focus-visible { outline-color: var(--yellow); }
+  :is(#about, #vibe) .head { top: -2px; margin-top: -2px; border-top: 2px solid #f8f6f2; border-bottom-color: var(--line); background: inherit; }  /* 2 px higher: on a scaled screen, text shows above it otherwise */
+  :is(#about, #vibe) .button { background: #fff; color: var(--text); box-shadow: inset 0 0 0 1px #dcd7cf, 0 1px 3px #4a3f2a14; }
+  :is(#about, #vibe) .button:not(:disabled):hover { background: #fffdf8; box-shadow: inset 0 0 0 1px #c9c2b6, 0 2px 6px #4a3f2a1f; }
+  :is(#about, #vibe) .button:not(:disabled):active { transform: translateY(1px); box-shadow: inset 0 0 0 1px #c9c2b6; }
+  :is(#about, #vibe) .button:disabled { background: none; color: #a19d96; box-shadow: inset 0 0 0 1px var(--line); }
+
   /* ---- About ---- */
 
   #about { width: 780px; }
@@ -242,26 +256,26 @@
   .about li { margin-top: 5px; padding-left: 3px; }
   .about li::marker { color: var(--quiet); }
   .about dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 10px 0 0; }
-  .about dt, .about dd { margin: 0; padding: 7px 0; border-top: 1px solid #434a4e; }
+  .about dt, .about dd { margin: 0; padding: 7px 0; border-top: 1px solid var(--line); }
   .about dt { padding-right: 26px; color: var(--quiet); }
-  .about code { color: #d9dcdd; font: 13px var(--mono); }
+  .about code { color: #4c5356; font: 13px var(--mono); }
   .about dd code { white-space: nowrap; }
-  .about pre { margin: 12px 0 0; padding: 12px 16px; overflow: auto; border-radius: 9px; background: var(--code); font: 13px/1.6 var(--mono); }
+  .about pre { margin: 12px 0 0; padding: 12px 16px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; background: #f3f0ea; font: 13px/1.6 var(--mono); }
   /* From one firmware to the other: down on the left, up on the right */
-  .flow { display: block; width: 100%; max-width: 560px; height: 464px; margin: 20px auto 18px; fill: none; stroke: #596166; stroke-width: 1.5; }
-  .flow rect { fill: #383f43; }
+  .flow { display: block; width: 100%; max-width: 560px; height: 464px; margin: 20px auto 18px; fill: none; stroke: #d3cdc2; stroke-width: 1.5; }
+  .flow rect { fill: #f3f0ea; }
   .flow, .flow svg { overflow: visible; }
-  .flow .state { fill: var(--code); }
+  .flow .state { fill: #fff; stroke: #b5afa4; }
   .flow line { stroke: var(--quiet); marker-end: url(#flow-tip); }
   .flow marker { fill: var(--quiet); stroke: none; }
-  .flow .copy { fill: #2c3d4f; stroke: var(--blue); }
+  .flow .copy { fill: #e6eef8; stroke: var(--blue); }
   .flow line.copy { marker: none; }
   .flow .tip { fill: var(--blue); stroke: none; }
   .flow text { fill: var(--text); stroke: none; font-size: 13px; text-anchor: middle; }
   .flow .name { font-size: 15px; font-weight: 600; }
   .flow .yes { fill: var(--green); }
-  .flow .no { fill: var(--yellow); }
-  .about kbd, .steps kbd { padding: 1px 6px; border: 1px solid #596166; border-bottom-width: 2px; border-radius: 5px; background: #3b4246; font: 12px var(--mono); }
+  .flow .no { fill: #8f6200; }
+  .about kbd { padding: 1px 6px; border: 1px solid #cfc9be; border-bottom-width: 2px; border-radius: 5px; background: #fff; font: 12px var(--mono); }
 
   /* ---- VIBE: the light of the four keys shines from behind its button and, softly, its window ---- */
 
@@ -276,20 +290,7 @@
     @keyframes turn { to { --turn: 360deg; } }
   }
 
-  /* The window is light, with colours of its own. White is what you use: your text, the chosen idea, and the buttons */
-  #vibe {
-    color-scheme: light;
-    --text: #33383b; --quiet: #63696c; --line: #e3dfd8; --red: #b3322a; --yellow: #a97916;
-    width: 1120px; border-color: transparent; background: #f8f6f2; scrollbar-color: #cbc6bd transparent;
-    box-shadow: -14px -14px 60px -18px #ff3b3b40, 14px -14px 60px -18px #ffb80033, -14px 14px 60px -18px #2f6bff4d, 14px 14px 60px -18px #1fd65533;
-  }
-  #vibe * { scrollbar-color: inherit; }
-  #vibe :focus-visible { outline-color: var(--yellow); }
-  #vibe .head { border-color: var(--line); background: inherit; }
-  #vibe .button { background: #fff; color: var(--text); box-shadow: inset 0 0 0 1px #dcd7cf, 0 1px 3px #4a3f2a14; }
-  #vibe .button:not(:disabled):hover { background: #fffdf8; box-shadow: inset 0 0 0 1px #c9c2b6, 0 2px 6px #4a3f2a1f; }
-  #vibe .button:not(:disabled):active { transform: translateY(1px); box-shadow: inset 0 0 0 1px #c9c2b6; }
-  #vibe .button:disabled { background: none; color: #a19d96; box-shadow: inset 0 0 0 1px var(--line); }
+  #vibe { width: 1120px; box-shadow: -14px -14px 60px -18px #ff3b3b40, 14px -14px 60px -18px #ffb80033, -14px 14px 60px -18px #2f6bff4d, 14px 14px 60px -18px #1fd65533; }
   #vibe h3 { display: flex; align-items: center; justify-content: space-between; height: 28px; margin: 0 0 9px; font-size: 14px; font-weight: 600; }
   .vibe { display: grid; grid-template-columns: 214px minmax(0, 1fr) minmax(0, 1.12fr); gap: 26px; padding: 18px 24px 22px; }
   #vibe-ideas { display: grid; gap: 7px; }  /* a list, and not like the keys of an F4: you choose with the mouse, not on the F4 */
