@@ -17,11 +17,17 @@ const steps = {
   pictures: ['node', own('pictures.js')],
   wood: [PYTHON, own('wood.py')],
   f4: ['node', own('render.js'), ...(quick ? ['quick'] : [])],
+  moves: [PYTHON, own('moves.py')],
   film: ['node', own('film.js'), 'take', '0', '1e9', nth],
   edit: [PYTHON, own('compose.py'), 'take', 'master.mp4', '0', '1e9', nth],
   sound: [PYTHON, own('sound.py'), 'take', 'sound.wav'],
-  video: ['ffmpeg', ...'-v error -y -i master.mp4 -i sound.wav -af volume=4dB -c:v libx264 -preset slower -crf 20.5 -profile:v high -pix_fmt yuv420p -g 120'.split(' '),
-    ...'-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -c:a aac -b:a 160k -movflags +faststart -map_metadata -1'.split(' '), '-metadata', 'title=F4 Studio', VIDEO],
+  // At a key frame, the grain of the wood changes a little. You do not see that while the picture of the F4 moves, so there are the key frames.
+  get video() {
+    const { cues } = JSON.parse(fs.readFileSync(path.join(WORK, 'take/film.json'), 'utf8')), moves = cues.filter((c) => c.f4 && c.d).map((c) => (c.t + c.d / 2).toFixed(2));
+    return ['ffmpeg', ...'-v error -y -i master.mp4 -i sound.wav -af volume=5dB -c:v libx264 -preset slower -crf 23 -profile:v high -pix_fmt yuv420p'.split(' '),
+      '-g', '660', '-force_key_frames', moves.join(','),
+      ...'-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -c:a aac -b:a 160k -movflags +faststart -map_metadata -1'.split(' '), '-metadata', 'title=F4 Studio', VIDEO];
+  },
   check: [PYTHON, own('check.py'), VIDEO],
 };
 if (words.includes('site')) {
@@ -31,7 +37,7 @@ if (words.includes('site')) {
   console.log('The video is in src/video/f4studio.mp4');
   process.exit(0);
 }
-const chosen = words.filter((word) => word !== 'quick'), wrong = chosen.find((word) => !steps[word]);
+const chosen = words.filter((word) => word !== 'quick'), wrong = chosen.find((word) => !(word in steps));
 if (wrong) {
   console.log(`There is no step "${wrong}". The steps: ${Object.keys(steps).join(', ')}`);
   process.exit(1);

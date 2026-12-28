@@ -8,7 +8,14 @@ struct U {
   travel: vec4f,
   row: vec4u,                          // rows of this dispatch
   opt: vec4f,
+  pick: array<vec4f, 3>,               // the toothpick: its own directions x, y and z, and in w: its place
+  more: vec4u,                         // the first nodes of the cable and of the toothpick, what to do (see below), and the keyboard. 0: not there
+  open: vec4u,                         // for AGAIN: a part of the picture, from (x, y) to (z, w)
+  board: vec4f,                        // x: how far the keyboard is to the right of its place
 };
+const DARK = 1u;                       // the F4 has no power: no light below the keys. In the place of those pictures come:
+                                       // the light of what moves; how much of the pixel that is (the keyboard: 2), the number of samples, the distance; the colour; the normal
+const AGAIN = 2u;                      // only pixels in which something moves, and the part `open`
 struct Node { lo: vec3f, a: u32, hi: vec3f, n: u32 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> nodes: array<Node>;
@@ -36,20 +43,29 @@ fn rand2() -> vec2f {
 fn rand() -> f32 { return rand2().x; }
 
 // ---- The triangles ----
-struct Hit { t: f32, id: u32, b: vec2f, key: i32 };
+struct Hit { t: f32, id: u32, b: vec2f, key: i32 };  // key: 0 to 3, 4: the cable, 5: the toothpick, 6: the keyboard, -1: all that stands still, -2: nothing
 fn box(lo: vec3f, hi: vec3f, o: vec3f, inv: vec3f, far: f32) -> f32 {
   let a = (lo - o) * inv; let b = (hi - o) * inv; let n = min(a, b); let f = max(a, b);
   let t0 = max(max(n.x, n.y), max(n.z, 0.0)); let t1 = min(min(f.x, f.y), min(f.z, far));
   return select(1e30, t0, t0 <= t1);
 }
 fn key_place(k: i32) -> vec3f { return vec3f(select(-9.695, 9.705, (k & 1) == 1), CAP_Y - u.travel[k], select(-9.82, 9.88, k > 1)); }
-fn search(o: vec3f, d: vec3f, far: f32, any_hit: bool) -> Hit {  // first all that stands still, and then the four keycaps
+fn pick_place() -> vec3f { return vec3f(u.pick[0].w, u.pick[1].w, u.pick[2].w); }
+fn to_pick(v: vec3f) -> vec3f { return vec3f(dot(v, u.pick[0].xyz), dot(v, u.pick[1].xyz), dot(v, u.pick[2].xyz)); }
+fn from_pick(v: vec3f) -> vec3f { return u.pick[0].xyz * v.x + u.pick[1].xyz * v.y + u.pick[2].xyz * v.z; }
+fn search(o: vec3f, d0: vec3f, far: f32, any_hit: bool) -> Hit {  // first all that stands still, then the four keycaps, the cable and the toothpick
   var h = Hit(far, 0u, vec2f(), -2);
-  let inv = 1.0 / select(d, vec3f(1e-9), abs(d) < vec3f(1e-9));
+  var d = d0; var inv = 1.0 / select(d, vec3f(1e-9), abs(d) < vec3f(1e-9));
   var stack: array<u32, 40>;
-  for (var part = 0; part < 5; part++) {
+  for (var part = 0; part < 8; part++) {
     var start = o; var at = 0u; var top = 0u;
-    if (part > 0) { start = o - key_place(part - 1); at = u.row.z; }
+    if (part > 0 && part < 5) { start = o - key_place(part - 1); at = u.row.z; }
+    if (part == 5) { at = u.more.x; }
+    if (part == 6) { at = u.more.w; if (at == 0u) { continue; } start = o - vec3f(u.board.x, 0.0, 0.0); }
+    if (part == 7) {
+      at = u.more.y; if (at == 0u) { break; }
+      start = to_pick(o - pick_place()); d = to_pick(d0); inv = 1.0 / select(d, vec3f(1e-9), abs(d) < vec3f(1e-9));
+    }
     var busy = box(nodes[at].lo, nodes[at].hi, start, inv, h.t) < 1e29;
     while (busy) {
       let node = nodes[at]; var pop = true;
@@ -58,7 +74,7 @@ fn search(o: vec3f, d: vec3f, far: f32, any_hit: bool) -> Hit {  // first all th
           let v = tri[i * 3u].xyz; let e = tri[i * 3u + 1u].xyz; let f = tri[i * 3u + 2u].xyz;
           let p = cross(d, f); let det = dot(e, p); let q = start - v; let r = cross(q, e);
           let x = dot(q, p) / det; let y = dot(d, r) / det; let t = dot(f, r) / det;
-          if (abs(det) > 1e-12 && x >= 0.0 && y >= 0.0 && x + y <= 1.0 && t > 1e-4 && t < h.t) { h = Hit(t, i, vec2f(x, y), part - 1); }
+          if (abs(det) > 1e-12 && x >= 0.0 && y >= 0.0 && x + y <= 1.0 && t > 1e-4 && t < h.t) { h = Hit(t, i, vec2f(x, y), select(select(part - 1, 6, part == 6), 5, part == 7)); }
         }
         if (any_hit && h.key != -2) { return h; }
       } else {
@@ -143,18 +159,28 @@ fn material(id: u32, p: vec3f, q: vec3f, uv: vec2f, n: vec3f, key: i32, far: f32
       }
     }
     case 3u: { m.base = vec3f(0.80, 0.80, 0.78); m.trans = 0.35; }
-    case 4u: { m.base = vec3f(0.62, 0.62, 0.60); m.rough = 0.38; m.metal = 1.0; if (length(p.xz - vec2f(0.0, 9.63)) < 0.6) { m.base = vec3f(0.01); m.metal = 0.0; } }
+    case 4u: { m.base = vec3f(0.62, 0.62, 0.60); m.rough = 0.38; m.metal = 1.0;
+      let r = length(p.xz - vec2f(0.0, 9.63)); let ring = smoothstep(1.45, 1.25, r) * smoothstep(0.9, 1.05, r);  // the hole of the button, with a soft edge
+      m.n = normalize(m.n - vec3f(p.x, 0.0, p.z - 9.63) / max(r, 0.01) * ring * 0.55); m.base = mix(m.base, vec3f(0.92), ring); m.rough = mix(m.rough, 0.22, ring);
+      if (r < 0.97) { m.base = vec3f(0.006); m.metal = 0.0; m.f0 = 0.0; m.rough = 0.9; m.n = n; } }
     case 5u: { m.base = vec3f(0.78, 0.79, 0.80); m.trans = 0.3; m.rough = 0.3; }
-    case 6u: { let g = noise(q * vec3f(4.0)) ; m.base = mix(vec3f(0.70, 0.69, 0.67), vec3f(0.80, 0.79, 0.77), g); m.rough = 0.62; m.f0 = 0.03; m.n = rough_skin(p, n, 0.07, 0.12); }
+    case 6u: { let g = noise(vec3f(uv * 4.0, 0.0)); m.base = mix(vec3f(0.70, 0.69, 0.67), vec3f(0.80, 0.79, 0.77), g); m.rough = 0.62; m.f0 = 0.03; m.n = rough_skin(vec3f(uv, 0.0), n, 0.07, 0.12); }
     case 7u: { m.base = vec3f(0.03); m.rough = 0.7; }
-    case 8u: { m.base = vec3f(0.79, 0.78, 0.76); m.rough = 0.42; m.n = rough_skin(p, n, 0.14, 0.05); }
-    case 9u: { m.base = vec3f(0.055, 0.057, 0.062); m.rough = 0.42; m.metal = 0.0; m.n = rough_skin(p, n, 0.16, 0.05); }
+    case 8u: { m.base = vec3f(0.79, 0.78, 0.76); m.rough = 0.42; m.n = rough_skin(vec3f(uv, 0.0), n, 0.14, 0.05); }
+    case 9u: { m.base = vec3f(0.055, 0.057, 0.062); m.rough = 0.42; m.metal = 0.0; m.n = rough_skin(q, n, 0.16, 0.05); }
     case 10u: { m.base = vec3f(0.075, 0.08, 0.088); m.rough = 0.5; }
     case 11u: { m.base = vec3f(0.36, 0.33, 0.30); m.rough = 0.9; m.f0 = 0.02; }
     case 12u: { m.base = vec3f(0.10, 0.17, 0.185) * (0.9 + 0.2 * noise(p / 5.0)); m.rough = 0.16; m.f0 = 0.05; }
     case 13u: { m.base = vec3f(0.035, 0.016, 0.008); m.rough = 0.05; }
     case 14u: { m.base = vec3f(0.02); m.rough = 0.35; }
     case 15u: { m.base = vec3f(0.30, 0.30, 0.31); m.rough = 0.34; m.metal = 1.0; }
+    case 17u: { m.base = vec3f(0.80, 0.79, 0.77); m.rough = 0.27; m.metal = 1.0; }
+    case 18u: {  // birch: long, thin threads
+      let a = noise(q * vec3f(5.0, 0.22, 5.0)); let b = noise(q * vec3f(17.0, 0.6, 17.0) + 40.0); let c = noise(q * vec3f(2.0, 0.05, 2.0) + 9.0);
+      m.base = mix(vec3f(0.74, 0.47, 0.22), vec3f(0.93, 0.70, 0.40), clamp(0.15 + 0.55 * a + 0.35 * b, 0.0, 1.0)) * (0.86 + 0.26 * c);
+      m.rough = 0.62; m.f0 = 0.035; let g = q * vec3f(14.0, 0.5, 14.0); m.n = normalize(n + vec3f(noise(g) - 0.5, 0.0, noise(g + 70.0) - 0.5) * 0.32);
+    }
+    case 19u: { m.base = vec3f(0.90, 0.68, 0.34); m.rough = 0.3; m.metal = 1.0; }
     default: {}
   }
   return m;
@@ -195,7 +221,8 @@ fn key_light(k: i32, r: vec2f, s: f32) -> Spot {
 
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) g: vec3u) {
   let px = vec2u(g.x, g.y + u.row.x); if (px.x >= u.part.x || px.y >= min(u.part.y, u.row.y)) { return; }
-  let full = px + u.origin;
+  let full = px + u.origin; let at = (px.x + px.y * u.part.x) * 15u;
+  if ((u.more.z & AGAIN) != 0u && acc[at + 6u] <= 0.0 && (any(full < u.open.xy) || any(full >= u.open.zw))) { return; }
   seed = hash(full.x + full.y * 8192u + u32(u.opt.w) * 77777u); dim = 0u; point_index = u.sample;
   // the camera: a lens with seven blades
   let j = rand2(); let soft = vec2f(select(1.0 - sqrt(2.0 - 2.0 * j.x), sqrt(2.0 * j.x) - 1.0, j.x < 0.5), select(1.0 - sqrt(2.0 - 2.0 * j.y), sqrt(2.0 * j.y) - 1.0, j.y < 0.5)) * 0.95;
@@ -204,7 +231,7 @@ fn key_light(k: i32, r: vec2f, s: f32) -> Spot {
   let aim = u.eye.xyz + u.ahead.xyz * u.ahead.w + u.right.xyz * u.right.w * s.x + u.up.xyz * u.up.w * s.y;
   var o = u.eye.xyz + (u.right.xyz * cos(ang) + u.up.xyz * sin(ang)) * lens; var d = normalize(aim - o);
 
-  var sum: array<vec3f, 5>; var thr = vec3f(1.0); var pdf = -1.0;
+  var sum: array<vec3f, 5>; var moves = false; var thr = vec3f(1.0); var pdf = -1.0;
   for (var bounce = 0u; bounce < u.bounces; bounce++) {
     let h = trace(o, d, 1e5);
     var near = h.t; var lit = -1; var qh = vec4f();
@@ -221,10 +248,15 @@ fn key_light(k: i32, r: vec2f, s: f32) -> Spot {
     var ng = normalize(cross(tri[T + 1u].xyz, tri[T + 2u].xyz));
     var n = normalize(vec3f(att[A], att[A + 1u], att[A + 2u]) * w0 + vec3f(att[A + 3u], att[A + 4u], att[A + 5u]) * h.b.x + vec3f(att[A + 6u], att[A + 7u], att[A + 8u]) * h.b.y);
     let uv = vec2f(att[A + 9u], att[A + 10u]) * w0 + vec2f(att[A + 11u], att[A + 12u]) * h.b.x + vec2f(att[A + 13u], att[A + 14u]) * h.b.y;
-    if (dot(n, ng) < 0.0) { n = -n; }
-    let v = -d; if (dot(ng, v) < 0.0) { ng = -ng; n = -n; }
-    var place = p; if (h.key >= 0) { place = p - key_place(h.key); }
+    if (h.key == 5) { ng = from_pick(ng); }
+    if (dot(n, ng) < 0.0 && h.key != 5) { n = -n; }
+    var place = p; if (h.key >= 0 && h.key < 4) { place = p - key_place(h.key); }
+    let v = -d;
+    if (h.key == 5) { place = to_pick(p - pick_place()); }
+    if (h.key == 6) { place.x -= u.board.x; }
+    if (dot(ng, v) < 0.0) { ng = -ng; if (h.key != 5) { n = -n; } }
     var m = material(u32(tri[T].w), p, place, uv, n, h.key, length(p - u.eye.xyz));
+    if (h.key == 5) { m.n = normalize(from_pick(m.n)); if (dot(m.n, ng) < 0.0) { m.n = -m.n; } }
     if (dot(m.n, v) < 0.02) { m.n = normalize(m.n + v * (0.03 - dot(m.n, v))); }
     let f0 = mix(vec3f(m.f0), m.base, m.metal); let fv = schlick(f0, dot(m.n, v)); let fm = max(fv.x, max(fv.y, fv.z));
     let look = Look(m, f0, max(0.02, m.rough * m.rough), select(clamp(fm * 3.0, 0.2, 0.85), 1.0, m.metal > 0.5), v, ng);
@@ -238,8 +270,9 @@ fn key_light(k: i32, r: vec2f, s: f32) -> Spot {
         let c2 = thr * f.rgb * quad_light(k, r) / pl * power(pl, f.w);
         if (max(c2.x, max(c2.y, c2.z)) > 1e-6 && !blocked(p + ng * side * 0.004, l, dist - 0.02)) { sum[0] += c2; }
       } }
+    if (bounce == 0u && (u.more.z & DARK) != 0u) { moves = h.key > 3; sum[2] = vec3f(select(select(0.0, 1.0, moves), 2.0, h.key == 6), 1.0, h.t); sum[3] = m.base; sum[4] = m.n; }
     // the light below one of the keys
-    { var ws = vec4f(); var total = 0.0; for (var k = 0; k < 4; k++) { let c = key_place(k) - p; ws[k] = 1.0 / (60.0 + dot(c, c)); if (h.key == k) { ws[k] *= 4.0; } total += ws[k]; }
+    if ((u.more.z & DARK) == 0u) { var ws = vec4f(); var total = 0.0; for (var k = 0; k < 4; k++) { let c = key_place(k) - p; ws[k] = 1.0 / (60.0 + dot(c, c)); if (h.key == k) { ws[k] *= 4.0; } total += ws[k]; }
       ws = ws / total * 0.88 + 0.03; let c = rand2(); var k = 0; var x = c.x; for (; k < 3; k++) { if (x < ws[k]) { break; } x -= ws[k]; }
       let q = key_light(k, rand2(), c.y); let to = q.p - p; let dist = max(0.05, length(to)); let l = to / dist; let cl = -dot(l, q.n);
       if (cl > 0.0) { let f = shine(look, l); if (f.w > 0.0) {
@@ -255,7 +288,11 @@ fn key_light(k: i32, r: vec2f, s: f32) -> Spot {
     o = p + ng * select(-1.0, 1.0, dot(l, ng) > 0.0) * 0.004; d = l;
     if (bounce > 1u) { let q = clamp(max(thr.x, max(thr.y, thr.z)), 0.05, 0.97); if (rand() > q) { break; } thr /= q; }
   }
-  let at = (px.x + px.y * u.part.x) * 15u;
   let limit = u.opt.z;
+  if ((u.more.z & DARK) != 0u) {
+    var c = sum[0]; if (!(c.x + c.y + c.z < 1e9)) { c = vec3f(0.0); } c = min(c, vec3f(limit)); if (moves) { sum[1] = c; } sum[0] = c;
+    for (var k = 0u; k < 5u; k++) { for (var j = 0u; j < 3u; j++) { acc[at + k * 3u + j] += sum[k][j]; } }
+    return;
+  }
   for (var k = 0u; k < 5u; k++) { var c = sum[k]; if (!(c.x + c.y + c.z < 1e9)) { c = vec3f(0.0); } c = min(c, vec3f(select(limit * 0.12, limit, k == 0u))); acc[at + k * 3u] += c.x; acc[at + k * 3u + 1u] += c.y; acc[at + k * 3u + 2u] += c.z; }
 }

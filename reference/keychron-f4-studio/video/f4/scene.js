@@ -4,7 +4,7 @@
 // The F4 on a desk, as triangles. Millimetres: x to the right, y up, z to the front. The middle of the F4 is at x = z = 0.
 // The sizes of the case, the opening and the keycaps are the ones of the drawing in F4 Studio.
 
-const MAT = { TABLE: 0, CASE: 1, CAP: 2, STEM: 3, PLATE: 4, HOUSING: 5, CABLE: 6, RUBBER: 7, PLUG: 8, BOARD: 9, BOARDCAP: 10, WALL: 11, MUG: 12, COFFEE: 13, BEZEL: 14, METAL: 15, HOLE: 16 };
+const MAT = { TABLE: 0, CASE: 1, CAP: 2, STEM: 3, PLATE: 4, HOUSING: 5, CABLE: 6, RUBBER: 7, PLUG: 8, BOARD: 9, BOARDCAP: 10, WALL: 11, MUG: 12, COFFEE: 13, BEZEL: 14, METAL: 15, HOLE: 16, USB: 17, WOOD: 18, GOLD: 19 };
 
 class Mesh {
   constructor() { this.p = []; this.n = []; this.uv = []; this.m = []; this.i = []; }
@@ -90,7 +90,10 @@ function spline(points, step) {  // Catmull-Rom, with points at equal distances
   };
   const fine = Array.from({ length: 4001 }, (_, k) => at(k / 4000 * (points.length - 1))), out = [fine[0]];
   let gone = 0;
-  for (let k = 1; k < fine.length; k++) { gone += Math.hypot(...[0, 1, 2].map((j) => fine[k][j] - fine[k - 1][j])); if (gone >= step) { out.push(fine[k]); gone -= step; } }
+  for (let k = 1; k < fine.length; k++) {
+    const a = fine[k - 1], b = fine[k], d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    for (gone += d; gone >= step; gone -= step) { const f = (gone - step) / d; out.push([0, 1, 2].map((j) => b[j] + (a[j] - b[j]) * f)); }
+  }
   return out;
 }
 
@@ -103,6 +106,52 @@ function tube(points, around, radius) {  // radius(angle 0..1, along in steps)
     rows.push(Array.from({ length: around }, (_, c) => { const a = c / around * 2 * Math.PI, r = radius(c / around, k); return q.map((x, j) => x + r * (Math.cos(a) * N[j] + Math.sin(a) * B[j])); }));
   });
   return rows;
+}
+
+// ---- The plug and the cable, and the wooden toothpick: these can move ----
+// at: how far the plug is from its place in the F4 (x, y, z), and how much it is turned (in degrees). The threads of the cable
+// stay in their place on the cable.
+const REST = { x: 0, y: 0, z: 0, turn: 0 };
+function buildCable({ x: dx, y: dy, z: dz, turn } = REST) {
+  const S = new Mesh(), y = 7.4, c = Math.cos(turn * Math.PI / 180), s = Math.sin(turn * Math.PI / 180);
+  const move = ([a, b, d]) => [a * c + (d + 30) * s + dx, b + dy, -a * s + (d + 30) * c - 30 + dz];
+  const ends = (z, hx, hy, r) => loop(hx, hy, r, 0, { corner: 8, side: 4 }).map(([a, , b]) => [a, y + b, z]);
+  // uv: a place on the surface in millimetres, that moves with the plug and the cable
+  const part = (list, mat) => { const rows = list.map((one) => ends(...one)); S.surface(rows.map((row) => row.map(move)), mat, { wrap: true, flip: true, uv: (_, r, k) => [rows[r][k][0] + 1.7 * rows[r][k][1], rows[r][k][2]] }); };
+  const list = [[-22.2, 4.3, 1.45, 1.4], [-23.1, 4.3, 1.45, 1.4], [-23.1, 5.1, 2.7, 1.6], [-23.3, 5.5, 3.05, 2]];
+  for (const [z, k] of [[-24, 1], [-30, 1], [-30.7, .95], [-31.2, .84]]) list.push([z, 5.65 * k, 3.2 * k, 2.3 * k]);
+  for (const [z, r] of [[-31.4, 2.75], [-32.2, 2.7], [-32.35, 2.4], [-32.75, 2.4], [-32.9, 2.6], [-33.7, 2.5], [-33.85, 2.25], [-34.25, 2.25], [-34.4, 2.4], [-35.2, 2.3], [-35.4, 1.7]]) list.push([z, r, r, r]);
+  part(list, MAT.PLUG);
+  // the metal end, open at the front, with its tongue
+  const shell = [[-23.2, 4.17, 1.28, 1.27], [-16.75, 4.17, 1.28, 1.27], [-16.55, 4.12, 1.23, 1.22], [-16.5, 4.02, 1.13, 1.12], [-16.55, 3.92, 1.03, 1.02], [-16.8, 3.87, .98, .97], [-22.4, 3.87, .98, .97]];
+  part(shell, MAT.USB);
+  part([[-22.4, 3.87, .98, .97], [-22.4, .01, .01, .01]], MAT.BEZEL);
+  for (const side of [1, -1]) S.surface([[-22.4, 3.2, .16, .1], [-17.6, 3.2, .16, .1], [-17.5, 3.1, .05, .05]].map(([z, hx, hy, r]) => loop(hx, hy, r, 0, { corner: 2, side: 2 }).map(([a, , b]) => move([a, y + side * .78 + b, z]))), MAT.GOLD, { wrap: true, flip: true });
+  // near the plug, the cable moves with it; further away, it stays
+  const step = .11, around = 88, soft = (v) => { v = Math.min(1, Math.max(0, v)); return v * v * v * (v * (6 * v - 15) + 10); };
+  const rest = spline([[0, y, -35], [0, 7.1, -42], [1.5, 4.6, -54], [7, 2.1, -68], [22, 1.95, -84], [48, 1.95, -97], [86, 1.95, -118], [120, 1.95, -160], [150, 1.95, -230], [190, 1.95, -330]], step);
+  const moved = rest.map((q, k) => { const w = soft((k * step - 6) / 150), m = move(q); return [0, 1, 2].map((j) => (j === 1 && k ? Math.max(1.95, m[1] + (q[1] - m[1]) * w) : m[j] + (q[j] - m[j]) * w)); });
+  const path = spline(moved, step), cut = Math.round(125 / step);
+  const weave = (u, k) => {  // two families of threads, over and under each other
+    const p = u * 12, q = k * step / 1.02, a = p + q, b = p - q, ia = Math.floor(a), ib = Math.floor(b), fa = a - ia, fb = b - ib;
+    const over = ((ia + ib) % 2 + 2) % 2, across = over ? fa : fb, along = over ? fb : fa;
+    const bulge = Math.sqrt(Math.max(0, 1 - (2 * across - 1) ** 2)), thread = .85 + .15 * Math.abs(Math.sin(across * Math.PI * 4));
+    return 1.72 + .17 * bulge * thread * (.72 + .28 * Math.sin(Math.PI * along));
+  };
+  S.surface(tube(path.slice(0, cut), around, weave), MAT.CABLE, { wrap: true, uv: (_, r, k) => [k / around * 11.3, r * step] });
+  S.surface(tube(path.slice(cut - 2).filter((_, k) => k % 12 === 0), 20, () => 1.84), MAT.CABLE, { wrap: true });
+  return S;
+}
+
+// 63 mm of birch, with a point at both ends. It is thin, because the room between two keys is only 1 mm. One point is at 0, and it stands on it.
+function buildToothpick() {
+  const S = new Mesh(), long = 63, rows = [], R = .82;
+  const at = (y) => .17 + (R - .17) * (1 - (1 - Math.min(1, y / 24, (long - y) / 11)) ** 1.15);
+  const ring = (y, r) => Array.from({ length: 28 }, (_, k) => { const a = k / 14 * Math.PI, q = r * (1 + .018 * Math.sin(3 * a + y * .11) + .012 * Math.sin(7 * a + 1)); return [q * Math.cos(a) + .05 * Math.sin(y * .07), y, q * Math.sin(a) + .04 * Math.sin(y * .05 + 1)]; });
+  rows.push(ring(0, .01), ring(.02, .10), ring(.09, .155));
+  for (let y = .2; y < long - .19; y += .4) rows.push(ring(y, at(y)));
+  rows.push(ring(long - .09, .155), ring(long - .02, .10), ring(long, .01));
+  return S.surface(rows, MAT.WOOD, { wrap: true, flip: true });
 }
 
 function buildScene() {
@@ -126,34 +175,16 @@ function buildScene() {
     S.surface([s(7, H.PLATE), s(7, H.PLATE + 1), s(6.6, H.PLATE + 1.4), s(5.5, H.HOUSE - .25), s(5.25, H.HOUSE), s(3, H.HOUSE)], MAT.HOUSING, { wrap: true, flip: true });
   }
 
-  // ---- The plug and the cable ----
-  {
-    const y = 7.4, ends = (z, hx, hy, r) => loop(hx, hy, r, 0, { corner: 8, side: 4 }).map(([a, , b]) => [a, y + b, z]);
-    const list = [[-22.2, 4.3, 1.45, 1.4], [-23.1, 4.3, 1.45, 1.4], [-23.1, 5.1, 2.7, 1.6], [-23.3, 5.5, 3.05, 2]];
-    for (const [z, k] of [[-24, 1], [-30, 1], [-30.7, .95], [-31.2, .84]]) list.push([z, 5.65 * k, 3.2 * k, 2.3 * k]);
-    for (const [z, r] of [[-31.4, 2.75], [-32.2, 2.7], [-32.35, 2.4], [-32.75, 2.4], [-32.9, 2.6], [-33.7, 2.5], [-33.85, 2.25], [-34.25, 2.25], [-34.4, 2.4], [-35.2, 2.3], [-35.4, 1.7]]) list.push([z, r, r, r]);
-    S.surface(list.map((a) => ends(...a)), MAT.PLUG, { wrap: true, flip: true });
-    const step = .11, around = 88, path = spline([[0, y, -35], [0, 7.1, -42], [1.5, 4.6, -54], [7, 2.1, -68], [22, 1.95, -84], [48, 1.95, -97], [86, 1.95, -118], [120, 1.95, -160], [150, 1.95, -230], [190, 1.95, -330]], step);
-    const cut = Math.round(125 / step);
-    const weave = (u, k) => {  // two families of threads, over and under each other
-      const p = u * 12, q = k * step / 1.02, a = p + q, b = p - q, ia = Math.floor(a), ib = Math.floor(b), fa = a - ia, fb = b - ib;
-      const over = ((ia + ib) % 2 + 2) % 2, across = over ? fa : fb, along = over ? fb : fa;
-      const bulge = Math.sqrt(Math.max(0, 1 - (2 * across - 1) ** 2)), thread = .85 + .15 * Math.abs(Math.sin(across * Math.PI * 4));
-      return 1.72 + .17 * bulge * thread * (.72 + .28 * Math.sin(Math.PI * along));
-    };
-    S.surface(tube(path.slice(0, cut), around, weave), MAT.CABLE, { wrap: true });
-    S.surface(tube(path.slice(cut - 2).filter((_, k) => k % 12 === 0), 20, () => 1.84), MAT.CABLE, { wrap: true });
-  }
-
   // ---- The desk, and what is behind the F4: out of focus ----
   S.quad([-900, 0, 420], [900, 0, 420], [900, 0, -620], [-900, 0, -620], MAT.TABLE);
   S.quad([-2400, -800, -1300], [2400, -800, -1300], [2400, 1900, -1300], [-2400, 1900, -1300], MAT.WALL);
-  {  // a part of a keyboard, at the left
+  const B = new Mesh();
+  {  // a part of a keyboard, at the left. It is not there in the view from above
     const X = -57, Z = -38, w = 215, d = 118, k = (y, i, r) => loop(w / 2 - i, d / 2 - i, r, y, { corner: 6, side: 2, cx: X - w / 2, cz: Z });
-    S.surface([k(1, 3, 4), k(1.6, .6, 6), k(3, 0, 6.5), k(16.2, 0, 6.5), k(17, .8, 6), k(17, 6.5, 2.5), k(11, 6.5, 2.5)], MAT.BOARD, { wrap: true, flip: true });
-    S.quad([X - w + 6, 11, Z + d / 2 - 6], [X - 6, 11, Z + d / 2 - 6], [X - 6, 11, Z - d / 2 + 6], [X - w + 6, 11, Z - d / 2 + 6], MAT.BOARD);
+    B.surface([k(1, 3, 4), k(1.6, .6, 6), k(3, 0, 6.5), k(16.2, 0, 6.5), k(17, .8, 6), k(17, 6.5, 2.5), k(11, 6.5, 2.5)], MAT.BOARD, { wrap: true, flip: true });
+    B.quad([X - w + 6, 11, Z + d / 2 - 6], [X - 6, 11, Z + d / 2 - 6], [X - 6, 11, Z - d / 2 + 6], [X - w + 6, 11, Z - d / 2 + 6], MAT.BOARD);
     const cap = keycap({ corner: 3, side: 3, wall: 3, tops: 5, mat: MAT.BOARDCAP, stem: false });
-    for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) S.add(cap, ([x, y, z]) => [x + X - 17.2 - c * 19.6, y + 14, z + Z - 40 + r * 20]);
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) B.add(cap, ([x, y, z]) => [x + X - 17.2 - c * 19.6, y + 14, z + Z - 40 + r * 20]);
   }
   {  // a mug
     const X = 66, Z = -150, ring = (r, y) => Array.from({ length: 72 }, (_, k) => [X + r * Math.cos(k / 36 * Math.PI), y, Z + r * Math.sin(k / 36 * Math.PI)]);
@@ -169,15 +200,15 @@ function buildScene() {
     S.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], MAT.BEZEL); S.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], MAT.BEZEL);
     S.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], MAT.BEZEL); S.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], MAT.BEZEL);
   }
-  return { still: S, cap: keycap() };
+  return { still: S, keyboard: B, cap: keycap() };
 }
 
 // ---- A tree of boxes over the triangles, so that a ray finds them quickly ----
-function buildTree(meshes) {
-  const T = meshes.reduce((s, m) => s + m.m.length, 0);
-  const tri = new Float32Array(T * 12), att = new Float32Array(T * 16), nodes = [], roots = [];
+// node0, tri0: where this tree starts in the buffers of the shader. The root is the first node.
+function buildTree(m, node0 = 0, tri0 = 0) {
+  const T = m.m.length, tri = new Float32Array(T * 12), att = new Float32Array(T * 16), nodes = [];
   let put = 0;
-  for (const m of meshes) {
+  {
     const n = m.m.length, lo = new Float32Array(n * 3), hi = new Float32Array(n * 3), mid = new Float32Array(n * 3), order = new Uint32Array(n);
     for (let t = 0; t < n; t++) {
       order[t] = t;
@@ -186,10 +217,10 @@ function buildTree(meshes) {
         lo[t * 3 + j] = Math.min(a, b, c); hi[t * 3 + j] = Math.max(a, b, c); mid[t * 3 + j] = (lo[t * 3 + j] + hi[t * 3 + j]) / 2;
       }
     }
-    const root = nodes.length; roots.push(root); nodes.push(null);
+    nodes.push(null);
     const box = (from, to, A) => { const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let k = from; k < to; k++) { const t = order[k] * 3; for (let j = 0; j < 3; j++) { b[j] = Math.min(b[j], A ? mid[t + j] : lo[t + j]); b[j + 3] = Math.max(b[j + 3], A ? mid[t + j] : hi[t + j]); } } return b; };
     const area = (b) => { const x = Math.max(0, b[3] - b[0]), y = Math.max(0, b[4] - b[1]), z = Math.max(0, b[5] - b[2]); return x * y + y * z + z * x; };
-    const first = put, todo = [[root, 0, n]], BINS = 16;
+    const todo = [[0, 0, n]], BINS = 16;
     while (todo.length) {
       const [id, from, to] = todo.pop(), b = box(from, to), count = to - from;
       let best = { cost: count * area(b) };
@@ -206,7 +237,7 @@ function buildTree(meshes) {
           for (let k = 0; k < BINS - 1; k++) { l = join(l, bins[k]); const q = right[k + 1]; if (!l[6] || !q[6]) continue; const cost = area(b) * .8 + area(l) * l[6] + area(q) * q[6]; if (cost < best.cost) best = { cost, j, at: k + 1, c: c[j], w }; }
         }
       }
-      if (best.j === undefined && count <= 6) { nodes[id] = [b, first + from, count]; continue; }
+      if (best.j === undefined && count <= 6) { nodes[id] = [b, tri0 + from, count]; continue; }
       let split;
       if (best.j === undefined) split = (from + to) >> 1;
       else {
@@ -214,7 +245,7 @@ function buildTree(meshes) {
         while (a <= z) { if (Math.min(BINS - 1, ((mid[order[a] * 3 + best.j] - best.c) / best.w * BINS) | 0) < best.at) a++; else { const x = order[a]; order[a] = order[z]; order[z--] = x; } }
         split = a === from || a === to ? (from + to) >> 1 : a;
       }
-      const left = nodes.length; nodes.push(null, null); nodes[id] = [b, left, 0];
+      const left = nodes.length; nodes.push(null, null); nodes[id] = [b, node0 + left, 0];
       todo.push([left, from, split], [left + 1, split, to]);
     }
     for (let k = 0; k < n; k++, put++) {
@@ -226,5 +257,5 @@ function buildTree(meshes) {
   }
   const flat = new Float32Array(nodes.length * 8), whole = new Uint32Array(flat.buffer);
   nodes.forEach(([b, a, n], k) => { flat.set(b.slice(0, 3), k * 8); whole[k * 8 + 3] = a; flat.set(b.slice(3), k * 8 + 4); whole[k * 8 + 7] = n; });
-  return { tri, att, nodes: flat, roots, triangles: T };
+  return { tri, att, nodes: flat, triangles: T };
 }

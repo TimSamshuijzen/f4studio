@@ -225,6 +225,7 @@
     },
   });
   Object.defineProperty(navigator, 'hid', {
+    configurable: true, // the video has an F4 of its own
     value: {
       addEventListener() {},
       async getDevices() {

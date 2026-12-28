@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tim Samshuijzen
 //
-// inpage.js - runs in the page, and in the chat, before their own code: a clock that the film moves, frame by frame, and a made-up F4 behind
-// WebHID that answers as the real one does (the commands of loader/f4_loader.c) and runs the program that the page compiled.
+// inpage.js - runs in the page, and in the chat, before their own code: a clock that the film moves, frame by frame, and a made-up F4.
+// It has Keychron's firmware at first. With the Studio firmware, it answers behind WebHID as the real one does (the commands of
+// loader/f4_loader.c) and runs the program that the page compiled. Its bootloader is the one of the page tests: usb.js.
 (() => {
   const real = { now: performance.now.bind(performance), setTimeout: setTimeout.bind(window), Worker, setInterval: setInterval.bind(window) };
   // ---- The clock. `clock` is also the start of each worker ----
@@ -87,10 +88,13 @@
   Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { film.clip = t; }, readText: async () => film.clip } });
 
   // ---- The F4: the commands of f4_loader.c, and the program as the simulator runs it ----
-  const f4 = window.f4real = { lights: [0, 1, 2, 3].map(() => [0, 0]), travel: [0, 0, 0, 0], state: 0, saved: [], random: [], log: [], press: [[], [], [], []] };
-  const memory = new Uint8Array(56 * 1024); let program = null, text = [], timer = 0, seed = 77;
+  const f4 = window.f4real = { lights: [0, 1, 2, 3].map(() => [0, 0]), travel: [0, 0, 0, 0], state: 0, power: true, saved: [], random: [], log: [], press: [[], [], [], []] };
+  const memory = new Uint8Array(56 * 1024); let program = null, text = [], seed = 77;
+  // Without a program, both firmwares show the same: all lights go through the colours, the right ones a little later (CYCLE_LEFT_RIGHT of QMK)
+  const rainbow = (right) => { const h = (((main.now - f4.since) / 5600 - right * .047 + 9.62) % 1) * 6, c = [5, 3, 1].map((n) => Math.round(255 * Math.min(1, Math.max(0, Math.abs((h + n) % 6 - 3) - 1)))); return [c[0] << 16 | c[1] << 8 | c[2], 215]; };
+  f4.shown = () => (!f4.power ? f4.lights.map(() => [0, 0]) : program ? f4.lights : [0, 1, 0, 1].map(rainbow));
   const crc32 = (bytes) => { let crc = -1; for (const b of bytes) { crc ^= b; for (let i = 0; i < 8; i++) crc = crc >>> 1 ^ (crc & 1 ? 0xEDB88320 : 0); } return ~crc >>> 0; };
-  const halt = () => { f4.state = 0; program = null; if (timer) clearInterval(timer); timer = 0; f4.lights = f4.lights.map(() => [0, 0]); };
+  const halt = () => { f4.state = 0; program = null; f4.lights = f4.lights.map(() => [0, 0]); };
   const begin = () => {
     const read = (at, n) => new Uint8Array(program.memory.buffer, at, n).slice();
     program = new WebAssembly.Instance(new WebAssembly.Module(film.made), { f4: {
@@ -99,10 +103,10 @@
       random: () => (f4.random.length ? f4.random.shift() : (seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 0x9e3779b9 | 0)), save: (s, v) => { f4.saved[s] = v; }, load: (s) => f4.saved[s] ?? 0,
     } }).exports;
     text = []; f4.state = 1; program.start();
-    // a finger: down in 75 ms, up in 110 ms. press[key]: [when, how deep, how long]
-    const work = () => { const t = main.now; for (let k = 0; k < 4; k++) { let mm = 0; for (const [at, deep, hold] of f4.press[k]) { const s = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }; mm = Math.max(mm, deep * s((t - at) / 75) * (1 - s((t - at - 75 - hold) / 110))); } f4.travel[k] = mm < .02 ? 0 : mm; } program?.ms(...f4.travel); };
-    film.quick = work; timer = setInterval(work, 1);
   };
+  // a finger: down in 75 ms, up in 110 ms. press[key]: [when, how deep, how long]
+  const work = () => { const t = main.now; for (let k = 0; k < 4; k++) { let mm = 0; for (const [at, deep, hold] of f4.press[k]) { const s = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }; mm = Math.max(mm, deep * s((t - at) / 75) * (1 - s((t - at - 75 - hold) / 110))); } f4.travel[k] = mm < .02 ? 0 : mm; } program?.ms(...f4.travel); };
+  film.quick = work; setInterval(work, 1);
   const device = {
     vendorId: 0x3434, productId: 0x0464, productName: 'Keychron F4 Studio', collections: [{ usagePage: 0xff60, usage: 0x61 }],
     async open() {},
@@ -119,5 +123,19 @@
       setTimeout(() => device.oninputreport?.({ data: new DataView(a.buffer) }), wait);
     },
   };
-  Object.defineProperty(navigator, 'hid', { value: { addEventListener() {}, requestDevice: async () => [device], getDevices: async () => [device] } });
+  const before = { ...device, productName: 'Keychron F4 HE 8K' }, tell = {};
+  Object.assign(f4, { since: 0, device: before });
+  Object.defineProperty(navigator, 'hid', { value: { addEventListener(name, work) { tell[name] = work; }, getDevices: async () => [before] } });
+  f4.unplug = () => { f4.power = false; tell.disconnect({ device: f4.device }); };
+  // Plugged in while the button is down: its bootloader starts. The transfers take some time, so that the page shows how far it is.
+  f4.plug = () => {
+    usb.flash = new Uint8Array(262144).fill(255);
+    for (let at = 0; at < 110000; at++) usb.flash[at] = at * 7 ^ at >> 8;
+    usb.flash.set([0x12, 1, 0, 2, 0, 0, 0, 64, 0x34, 0x34, 0x64, 0x04], 0x17d58);
+    new Uint16Array(usb.flash.buffer, 0x17d1a, 18).set([...'Keychron F4 HE 8K\0'].map((c) => c.charCodeAt()));
+    usb.plug();
+    for (const name of ['controlTransferIn', 'controlTransferOut']) { const real = usb.device[name]; usb.device[name] = async (...a) => { await new Promise((r) => setTimeout(r, a[0].request < 3 ? 6 : 0)); return real.apply(usb.device, a); }; }
+    // when the page is done, the bootloader starts the firmware
+    const { unplug } = usb; usb.unplug = () => { unplug(); Object.assign(f4, { power: true, since: main.now, device }); };
+  };
 })();

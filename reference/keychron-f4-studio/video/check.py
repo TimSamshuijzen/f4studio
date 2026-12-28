@@ -2,7 +2,6 @@
 # Copyright (C) 2026 Tim Samshuijzen
 #
 # check.py - python check.py f4studio.mp4: counts the frames, and shows where the picture jumps (a cut or a flicker).
-# The window of VIBE opens and closes at once, so two large jumps are right.
 import subprocess, sys, numpy as np
 name, W, H = sys.argv[1], 480, 270
 ask = lambda what: subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', what, '-of', 'csv=p=0', name], capture_output=True, text=True, check=True).stdout.strip()

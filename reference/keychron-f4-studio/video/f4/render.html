@@ -15,9 +15,16 @@ async function init() {
   g.onuncapturederror = (e) => console.log('GPU', e.error.message);
   g.lost.then((x) => console.log('GPU LOST', x.message));
   let t = performance.now();
-  const scene = buildScene(); tree = buildTree([scene.still, scene.cap]);
-  console.log(tree.triangles, 'triangles,', tree.nodes.length / 8, 'nodes,', Math.round(performance.now() - t), 'ms');
-  const buffer = (data) => { const b = g.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }); g.queue.writeBuffer(b, 0, data); return b; };
+  // one tree for each mesh, in the same buffers. The cable is the last one, because each picture can have another cable
+  const scene = buildScene(); let triangles = 0, nodes = 0;
+  const trees = [scene.still, scene.cap, scene.keyboard, buildToothpick(), buildCable()].map((mesh) => { const one = buildTree(mesh, nodes, triangles); one.node = nodes; one.tri0 = triangles; nodes += one.nodes.length / 8; triangles += one.triangles; return one; });
+  tree = { cap: trees[1].node, keyboard: trees[2].node, pick: trees[3].node, cable: trees[4].node, tri: trees[4].tri0 };
+  console.log(triangles, 'triangles,', nodes, 'nodes,', Math.round(performance.now() - t), 'ms');
+  const buffer = (name, size) => {
+    const b = g.createBuffer({ size: Math.ceil((name === 'nodes' ? nodes : triangles) * 1.2) * size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    for (const one of trees) g.queue.writeBuffer(b, one[name === 'nodes' ? 'node' : 'tri0'] * size, one[name]);
+    return b;
+  };
   const texture = (source, w, h, format = 'rgba8unorm-srgb') => {
     const x = g.createTexture({ size: [w, h], format, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
     g.queue.copyExternalImageToTexture({ source }, { texture: x }, [w, h]); return x;
@@ -33,27 +40,49 @@ async function init() {
   const module = g.createShaderModule({ code }); for (const m of (await module.getCompilationInfo()).messages) console.log(m.type, m.lineNum, m.linePos, m.message);
   g.pipe = await g.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } });
   console.log('shader', Math.round(performance.now() - t), 'ms');
-  g.fixed = [buffer(tree.nodes), buffer(tree.tri), buffer(tree.att)];
+  g.fixed = [buffer('nodes', 32), buffer('tri', 48), buffer('att', 64)];
   g.views = [g.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'mirror-repeat', addressModeV: 'mirror-repeat' }), wood.createView(), texture(cv, 2048, 2048, 'rgba8unorm').createView(), screen.createView(), texture(lc, 2048, 512, 'rgba8unorm').createView()];
   g.uni = g.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 }
 const sub = (a, b) => a.map((x, j) => x - b[j]), dot = (a, b) => a.reduce((s, x, j) => s + x * b[j], 0), norm = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l); };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-// size: the whole picture; part: [x, y, w, h]; cam: where it looks from and to
-async function render({ name, size, part = [0, 0, ...size], travel = [0, 0, 0, 0], samples, cam, bounces = 7, sky = 1, clampKey = 60, clampAll = 40, seed = 1, rows = 90, limit = 1e9 }) {
+// Puts the plug in another place. The rest of the pictures have it there.
+function movePlug(at) {
+  const one = buildTree(buildCable(at), tree.cable, tree.tri);
+  [one.nodes, one.tri, one.att].forEach((data, k) => g.queue.writeBuffer(g.fixed[k], k ? tree.tri * [0, 48, 64][k] : tree.cable * 32, data));
+}
+// The camera, for the shader: where it is, and its directions
+function lookAt({ at, az, el, dist, width, lens, focus = at }, size) {
+  const A = az * Math.PI / 180, E = el * Math.PI / 180, eye = [at[0] + dist * Math.sin(A) * Math.cos(E), at[1] + dist * Math.sin(E), at[2] + dist * Math.cos(A) * Math.cos(E)];
+  const ahead = norm(sub(at, eye)), right = norm(cross(ahead, [0, 1, 0])), up = cross(right, ahead), F = dot(sub(focus, eye), ahead), hw = width / 2 * F / dist;
+  return [...eye, lens, ...right, hw, ...up, hw * size[1] / size[0], ...ahead, F];
+}
+// The place of the toothpick, for the shader. at: its point; lean: its direction
+function pickRows({ at, lean, spin = 0 }) {
+  const y = norm(lean), x0 = norm(cross(y, [0, 0, 1])), z0 = cross(x0, y), c = Math.cos(spin), s = Math.sin(spin);
+  const x = x0.map((v, j) => v * c + z0[j] * s), z = x0.map((v, j) => z0[j] * c - v * s);
+  return [...x, at[0], ...y, at[1], ...z, at[2]];
+}
+// size: the whole picture; part: [x, y, w, h]; cam: where it looks from and to, and where the keyboard is (board); cams: a list of these, when the
+// camera moves while it takes this picture
+// dark: the F4 has no power (see DARK in trace.wgsl); pick: a list of places of the toothpick while the camera takes this picture;
+// again: more samples for the pixels in which something moves, and for the part `open`; light: how bright the room is
+async function render({ name, size, part = [0, 0, ...size], travel = [0, 0, 0, 0], samples, cam, bounces = 7, sky = 1, clampKey = 60, clampAll = 40, seed = 1, rows = 90, limit = 1e9, dark = false, light = 1, keyboard = true, plug = null, pick = null, cams = [cam], again = 0, open = [0, 0, 0, 0] }) {
   const [px, py, pw, ph] = part, bytes = pw * ph * 60;
   const acc = g.createBuffer({ size: bytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   const group = g.createBindGroup({ layout: g.pipe.getBindGroupLayout(0), entries: [{ buffer: g.uni }, ...g.fixed.map((buffer) => ({ buffer })), { buffer: acc }, ...g.views].map((r, binding) => ({ binding, resource: r })) });
-  const { at, az, el, dist, width, lens, focus = at } = cam, A = az * Math.PI / 180, E = el * Math.PI / 180;
-  const eye = [at[0] + dist * Math.sin(A) * Math.cos(E), at[1] + dist * Math.sin(E), at[2] + dist * Math.cos(A) * Math.cos(E)];
-  const ahead = norm(sub(at, eye)), right = norm(cross(ahead, [0, 1, 0])), up = cross(right, ahead), F = dot(sub(focus, eye), ahead), hw = width / 2 * F / dist;
   const data = new ArrayBuffer(256), f = new Float32Array(data), n = new Uint32Array(data);
-  f.set([...eye, lens, ...right, hw, ...up, hw * size[1] / size[0], ...ahead, F, ...travel], 8); f.set([sky, clampKey, clampAll, seed], 32);
+  f.set(travel, 24); f.set([sky, clampKey, clampAll, seed], 32); n.set([open[0], open[1], open[0] + open[2], open[1] + open[3]], 52);
   n.set([...size, px, py, pw, ph], 0); n[7] = bounces;
-  const start = performance.now(); let done = 0;
-  for (; done < samples && performance.now() - start < limit; done++) {
+  if (plug && JSON.stringify(plug) !== tree.plug) { movePlug(plug); tree.plug = JSON.stringify(plug); }
+  const places = pick?.map(pickRows), whole = samples + again, start = performance.now(); let done = 0;
+  for (; done < whole && performance.now() - start < limit; done++) {
+    const moment = done < samples ? done / samples : (done - samples) / again, now = cams[Math.floor(moment * cams.length)];
+    f.set(lookAt(now, size), 8); f[56] = now.board ?? 0;
+    if (places) f.set(places[Math.floor(moment * places.length)], 36);
+    n.set([tree.cable, pick ? tree.pick : 0, (dark ? 1 : 0) | (done >= samples ? 2 : 0), keyboard ? tree.keyboard : 0], 48);
     for (let y = 0; y < ph; y += rows) {
-      n[6] = done; n.set([y, Math.min(ph, y + rows), tree.roots[1], 0], 28); g.queue.writeBuffer(g.uni, 0, data);
+      n[6] = done; n.set([y, Math.min(ph, y + rows), tree.cap, 0], 28); g.queue.writeBuffer(g.uni, 0, data);
       const e = g.createCommandEncoder(), p = e.beginComputePass(); p.setPipeline(g.pipe); p.setBindGroup(0, group); p.dispatchWorkgroups(Math.ceil(pw / 8), Math.ceil(Math.min(rows, ph - y) / 8)); p.end(); g.queue.submit([e.finish()]);
     }
     if (done % 2 === 1) await g.queue.onSubmittedWorkDone();
@@ -61,7 +90,9 @@ async function render({ name, size, part = [0, 0, ...size], travel = [0, 0, 0, 0
   await g.queue.onSubmittedWorkDone();
   const read = g.createBuffer({ size: bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), e = g.createCommandEncoder(); e.copyBufferToBuffer(acc, 0, read, 0, bytes); g.queue.submit([e.finish()]);
   await read.mapAsync(GPUMapMode.READ);
-  const out = new Float32Array(read.getMappedRange()).map((v) => v / done); read.unmap(); read.destroy(); acc.destroy();
+  const all = new Float32Array(read.getMappedRange()), out = dark || cams.length > 1 ? new Float16Array(all.length) : new Float32Array(all.length);
+  for (let k = 0; k < all.length; k += 15) { const count = dark ? all[k + 7] || 1 : done; for (let j = 0; j < 15; j++) out[k + j] = all[k + j] / count * (j < 3 || (dark && j < 6) ? light : 1); }
+  read.unmap(); read.destroy(); acc.destroy();
   await fetch('/out/' + name, { method: 'POST', body: out });
   return { ms: Math.round(performance.now() - start), samples: done };
 }
