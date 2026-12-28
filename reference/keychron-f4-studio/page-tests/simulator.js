@@ -120,17 +120,10 @@ test(80, {}, async (c) => {
   await c.mouse('mouseReleased', ...at(2, 2));
   await c.sleep(120);
   ok('own program', (await c.text('typed')) === 'Hi!', await c.text('typed'));
-  // own code comes back
-  const own = await c.eval('code');
+  // an example in its place
   await c.eval('load(EXAMPLES[3].code, EXAMPLES[3].name)');
   await c.until("$('status').textContent === 'Running'");
-  ok('offer to bring it back', (await c.text('output')) === 'Loaded: Deep Enter. Bring back my code', await c.text('output'));
-  await c.eval("document.querySelector('#output button').click()");
-  ok('it is back', (await c.eval('code')) === own, 0);
-  await c.eval("load(EXAMPLES[3].code, 'a'); load(EXAMPLES[4].code, 'b')");
-  await c.until("$('status').textContent === 'Running'");
-  await c.eval("document.querySelector('#output button').click()");
-  ok('also after two examples', (await c.eval('code')) === own, 0);
+  ok('an example after own code', (await c.text('output')) === 'Loaded: Deep Enter.', await c.text('output'));
   // programs that go wrong
   await c.eval(`load('#include "f4.h"\\nvoid loop(void) { if (f4_ms() > 200) while (true) f4_ms(); }', 'x')`);
   await c.until("$('status').textContent === 'Running'");

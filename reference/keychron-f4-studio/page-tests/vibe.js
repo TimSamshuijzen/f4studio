@@ -114,7 +114,7 @@ test(80, {}, async (c) => {
   await c.click('#vibe-paste');
   await c.sleep(150);
   ok('Paste the answer', !(await isOpen('vibe')) && (await code()) === clean(1), await code());
-  ok('its name', /^Loaded: Test 1\. Bring back my code/.test(await c.text('output')), await c.text('output'));
+  ok('its name', (await c.text('output')) === 'Loaded: Test 1.', await c.text('output'));
   await c.running();
   ok('no focus on VIBE', await c.eval('document.activeElement === document.body'), await c.eval('document.activeElement.id'));
   const take = async (name, text, wanted, to) => {

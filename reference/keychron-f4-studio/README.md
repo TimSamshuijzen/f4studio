@@ -54,7 +54,7 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 | Test | What it checks |
 |---|---|
 | `simulator.js` | The keys of the simulator, the editor, and programs that go wrong. |
-| `start.js` | What the page starts with, and what it stores in the browser. |
+| `start.js` | What the page starts with, and that it stores no code and no idea in the browser. |
 | `vibe.js` | The gallery, About, VIBE, a file that you drop on the page, and Copy in Output. |
 | `vibe_answers.js` | Four programs that an AI wrote with the prompt of VIBE (`answers/`). |
 | `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `enter`: the Enter key of the F4 must not press a button of the page again. |

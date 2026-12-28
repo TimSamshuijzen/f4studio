@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#24272a">
 <title>F4 Studio</title>
-<meta name="description" content="Write a small C program for the Keychron F4, a keypad with four magnetic keys, and try it in a simulator. The compiler runs in the page.">
+<meta name="description" content="Write a small C program for the Keychron F4 keypad, try it in the simulator, and install it on your F4. The compiler runs in the page.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M13 0h6v4h-6z' fill='%2377756f'/%3E%3Crect x='1' y='4' width='30' height='28' rx='6' fill='%2377756f'/%3E%3Crect x='1.5' y='2.5' width='29' height='27' rx='5.5' fill='%23fff' stroke='%2377756f' stroke-width='1'/%3E%3Crect x='4' y='10' width='10' height='6' rx='1.5' fill='%23aba9a4'/%3E%3Crect x='4' y='10' width='10' height='4.6' rx='1.5' fill='%23dedddb'/%3E%3Ccircle cx='9' cy='7' r='2.3' fill='%23f0383e'/%3E%3Crect x='18' y='10' width='10' height='6' rx='1.5' fill='%23aba9a4'/%3E%3Crect x='18' y='10' width='10' height='4.6' rx='1.5' fill='%23dedddb'/%3E%3Ccircle cx='23' cy='7' r='2.3' fill='%23f7a600'/%3E%3Crect x='4' y='22' width='10' height='6' rx='1.5' fill='%23aba9a4'/%3E%3Crect x='4' y='22' width='10' height='4.6' rx='1.5' fill='%23dedddb'/%3E%3Ccircle cx='9' cy='19' r='2.3' fill='%232f7bff'/%3E%3Crect x='18' y='22' width='10' height='6' rx='1.5' fill='%23aba9a4'/%3E%3Crect x='18' y='22' width='10' height='4.6' rx='1.5' fill='%23dedddb'/%3E%3Ccircle cx='23' cy='19' r='2.3' fill='%2317b04b'/%3E%3C/svg%3E">
 <style>
   :root {
@@ -38,8 +38,7 @@
 
   main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 31vw, 440px); gap: 18px; padding: 14px 16px 6px; }
 
-  /* ---- Buttons ----
-     They look like keys, and always stay in the same place: one that you cannot use now is grey, not gone. */
+  /* ---- Buttons ---- */
 
   .button, .small {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 35px; padding: 0 14px; border: 0; border-radius: 8px;
@@ -337,7 +336,7 @@
 <header class="banner">
   <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M13 0h6v4h-6z" fill="#77756f"/><rect x="1" y="4" width="30" height="28" rx="6" fill="#77756f"/><rect x="1.5" y="2.5" width="29" height="27" rx="5.5" fill="#fff" stroke="#77756f" stroke-width="1"/><rect x="4" y="10" width="10" height="6" rx="1.5" fill="#aba9a4"/><rect x="4" y="10" width="10" height="4.6" rx="1.5" fill="#dedddb"/><circle cx="9" cy="7" r="2.3" fill="#f0383e"/><rect x="18" y="10" width="10" height="6" rx="1.5" fill="#aba9a4"/><rect x="18" y="10" width="10" height="4.6" rx="1.5" fill="#dedddb"/><circle cx="23" cy="7" r="2.3" fill="#f7a600"/><rect x="4" y="22" width="10" height="6" rx="1.5" fill="#aba9a4"/><rect x="4" y="22" width="10" height="4.6" rx="1.5" fill="#dedddb"/><circle cx="9" cy="19" r="2.3" fill="#2f7bff"/><rect x="18" y="22" width="10" height="6" rx="1.5" fill="#aba9a4"/><rect x="18" y="22" width="10" height="4.6" rx="1.5" fill="#dedddb"/><circle cx="23" cy="19" r="2.3" fill="#17b04b"/></svg>
   <h1><b>F4</b> Studio</h1>
-  <p>Code, simulate and run programs on the Keychron F4</p>
+  <p>Vibe-code workstation for Keychron F4</p>
   <nav aria-label="About this page">
     <button id="about-open" class="button small" aria-haspopup="dialog">About</button>
     <a class="button small" href="https://github.com/TimSamshuijzen/f4studio" target="_blank" rel="noopener" title="The source of this page, on GitHub" aria-label="GitHub"><svg><use href="#i-github"/></svg><span class="words">GitHub</span></a>
@@ -454,7 +453,7 @@
   <header class="head"><h2 id="about-title">F4 Studio</h2><button class="button small" data-close>Close</button></header>
   <div class="about">
     <p class="lead">Write a small C program for the Keychron F4 HE 8K, a keypad with four magnetic keys. Try it in the simulator, then run it on your real F4.</p>
-    <p>The compiler, the simulator and the firmware installer all run in this page. Your code stays in your browser. This is an independent project, with <a href="https://github.com/TimSamshuijzen/f4studio" target="_blank" rel="noopener">its source on GitHub</a>. It is not made by Keychron.</p>
+    <p>The compiler, the simulator and the firmware installer all run in this page. Your code is not sent to a server, and the page does not store it: to keep it, click Download. This is an independent project, with <a href="https://github.com/TimSamshuijzen/f4studio" target="_blank" rel="noopener">its source on GitHub</a>. It is not made by Keychron.</p>
 
     <h3>Start here</h3>
     <ol>
@@ -1864,11 +1863,10 @@ const element = (tag, properties = {}, ...children) => {
 };
 const startWorker = (id) => new Worker(URL.createObjectURL(new Blob([block(id)], { type: 'text/javascript' })));
 
-// What stays in this browser: code of your own, the idea in VIBE, and which copy of the firmware is a good one.
+// The only thing that stays in this browser: which copy of the firmware is a good one ('good-copy').
 const store = {
   get(name) { try { return localStorage.getItem('f4studio.' + name); } catch { return null; } },
   set(name, value) { try { localStorage.setItem('f4studio.' + name, value); } catch { /* the browser does not permit it */ } },
-  remove(name) { try { localStorage.removeItem('f4studio.' + name); } catch { /* the same */ } },
 };
 
 function setStatus(text, kind = '') {
@@ -1920,14 +1918,6 @@ let programId = 0;            // on the F4, programs with the same number share 
 let showsApi = false;         // the editor shows f4.h
 let wrongLines = new Set();   // the lines of main.c with an error
 
-// Code of your own stays in this browser, and never an example. A line in the output brings it back.
-const isMine = (text) => Boolean(text?.trim()) && !EXAMPLES.some((example) => example.code === text);
-let mine = [store.get('code'), store.get('mine')].find(isMine);  // 'code': until 27 December 2026, the page kept the editor there
-const keepMine = () => store.set('mine', isMine(code) ? code : mine ?? '');
-const bringBack = () => (mine && mine !== code ? [element('button', { textContent: 'Bring back my code', onclick: () => load(mine, 'your code') })] : []);
-keepMine();
-for (const old of ['code', 'saved', 'id']) store.remove(old);
-
 function colours(text) {
   let html = '', last = 0;
   for (const match of text.matchAll(TOKEN)) {
@@ -1971,20 +1961,17 @@ function goToLine(line, column) {
 
 // Puts another program in the editor, and starts it.
 function load(text, name) {
-  if (isMine(code)) mine = code;
   code = text.replace(/\r\n?/g, '\n');
-  keepMine();
   saved = {};
   programId = 0;
   wrongLines.clear();
   showFile(false);
-  run([`Loaded: ${name}. `, ...bringBack()]);
+  run(`Loaded: ${name}.`);
 }
 
 $('source').oninput = () => {
   if (wrongLines.size && $('source').value.split('\n').length !== code.split('\n').length) wrongLines.clear();  // the lines moved
   code = $('source').value;
-  keepMine();
   paint();
 };
 
@@ -2074,14 +2061,13 @@ const ideaButtons = IDEAS.map(([name, picture, about, idea]) => {
 });
 function showIdea(text) {
   if ($('vibe-idea').value !== text) { $('vibe-idea').value = text; $('vibe-idea').scrollTop = 0; }
-  store.set('idea', text);
   $('vibe-mark').textContent = text.trim() || '(write your idea first)';
   $('vibe-copy').disabled = $('vibe-clear').disabled = !text.trim();
   ideaButtons.forEach((button, index) => button.setAttribute('aria-pressed', String(IDEAS[index][3] === text)));
 }
 $('vibe-idea').oninput = () => showIdea($('vibe-idea').value);
 $('vibe-clear').onclick = () => { showIdea(''); $('vibe-idea').focus(); };
-showIdea(store.get('idea') || IDEAS[0][3]);
+showIdea(IDEAS[0][3]);
 
 function tellVibe(text = 'Use a strong AI model: a weaker one makes more mistakes. When something is wrong, tell the AI in the same chat. For mistakes in the code, click Copy in the Output panel.', kind = '') {
   $('vibe-note').textContent = text;
@@ -2150,14 +2136,14 @@ let compiler;          // the worker
 let llvm;              // the compiler itself, for the workers that build the firmware
 let ready = false;     // the compiler can compile
 let build = 0;         // the number of the last compile
-let heading = bringBack();  // the first line of the output of the next program
+let heading = '';      // the first line of the output of the next program
 
-function run(first = []) {
+function run(first = '') {
   heading = first;
   if (!ready) return;  // the program starts when the compiler is ready
   stop();
   clearOutput();
-  if (heading.length) print(element('span', {}, ...heading), 'info');
+  if (heading) print(heading, 'info');
   setStatus('Compiling…', 'busy');
   compiler.postMessage({ id: ++build, text: code });
 }
