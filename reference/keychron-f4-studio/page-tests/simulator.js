@@ -7,7 +7,7 @@
 'use strict';
 const { ok, test } = require('./browser.js');
 
-test(80, {}, async (c) => {
+test(95, {}, async (c) => {
   console.log(`       running after ${await c.running()} ms`);
   await c.sleep(200);
   await c.shot('start.png');
@@ -96,7 +96,7 @@ test(80, {}, async (c) => {
   await c.sleep(150);
   await c.mouse('mouseReleased', ...at(2, 3));
   ok('green while it types', (await light()) === '#00ff00', await light());
-  await c.until("keys[2].key.style.getPropertyValue('--c') === '#ff0000'");
+  await c.until("keys[2].key.style.getPropertyValue('--c') === '#ff0000'", 20000); // it types slowly, for Notepad
   await c.sleep(50);
   ok('the cat is typed, and the key is red again', await c.eval("$('typed').textContent === /R\"\\(([^]*)\\)\"/.exec(code)[1] && $('typed').textContent.length > 700"), await c.text('typed'));
   ok('one line on the screen for each line of the cat', await c.eval("Math.round($('typed').getBoundingClientRect().height / parseFloat(getComputedStyle($('typed')).lineHeight)) === $('typed').textContent.trimEnd().split('\\n').length"), 0);

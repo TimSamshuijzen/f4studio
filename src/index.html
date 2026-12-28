@@ -1730,8 +1730,10 @@ void loop(void) {
 
 #include "f4.h"
 
+#define PACE 16  // ms for each character. Notepad in Windows 11 mixes them up when they come much faster
+
 // Some editors start a new line with the same spaces as the line before it. The frame prevents that, so the
-// picture stays straight. A picture of your own can have up to 990 characters.
+// picture stays straight.
 const char picture[] = R"(
 +-------------------------------------+
 |                                     |
@@ -1755,16 +1757,21 @@ const char picture[] = R"(
 
 void loop(void) {
   static bool typing;
+  static int typed;       // how many characters
   static uint32_t since;  // when the typing started
 
   if (f4_pushed(FRONT_LEFT, 1.7) && !typing) {
-    f4_type(picture);
     typing = true;
+    typed = 0;
     since = f4_ms();
   }
 
   uint32_t time = f4_ms() - since;
-  if (time >= 4 * strlen(picture)) typing = false;  // a character takes 4 ms
+  if (typing && time >= typed * PACE) {
+    const char one[] = {picture[typed++], 0};
+    f4_type(one);
+    if (!picture[typed]) typing = false;
+  }
 
   if (typing) f4_light(FRONT_LEFT, GREEN, time / 200 % 2 ? 0 : 1);  // flashes
   else f4_light(FRONT_LEFT, RED, 0.5 + 0.5 * cosf(time % 2400 / 1200.0 * M_PI));  // a slow pulse

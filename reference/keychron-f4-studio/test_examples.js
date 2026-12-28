@@ -72,9 +72,11 @@ class F4 {
   check('it waits with a red light', f4.lights.map(([colour]) => colour)[2], 0xFF0000);
   f4.press(2, 3.5);
   check('green while it types', f4.lights[2][0], 0x00FF00);
-  let ms = 0;
-  for (; f4.lights[2][0] === 0x00FF00 && ms < 10000; ms++) f4.run(1, [0, 0, 0, 0]);
+  let ms = 250;  // of press()
+  for (; f4.lights[2][0] === 0x00FF00 && ms < 20000; ms++) f4.run(1, [0, 0, 0, 0]);
+  f4.run(5, [0, 0, 0, 0]);
   check('red again after the last character', [f4.lights[2][0], f4.sent.length], [0xFF0000, 2 * picture.length]);
+  check('slow enough for Notepad: 16 ms for each character', Math.round(ms / picture.length), 16);
   f4.run(1000, [0, 0, 0, 0]);
   check('and then it types nothing more', f4.sent.length, 2 * picture.length);
   finish();
