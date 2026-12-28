@@ -91,7 +91,7 @@ What you see in the video:
 
 - **The page is the real one**, with its compiler and simulator, in a Chrome without a window. The clock of the page moves one frame at a time, so the video is smooth on a slow computer too. The compiler seems to need about half a second: that time is set in `inpage.js`.
 - **The connected F4 is made up.** It answers the page as the program loader does, checks the program that arrives, and runs the WebAssembly version of it. The keys go down at the moments in `script.js`. Nothing goes to a real F4.
-- **The picture of the F4 is a 3D rendering.** Its lights follow the program. The table comes from the photo in `src/img/`.
+- **The picture of the F4 is a 3D rendering.** Its lights follow the program. The table comes from the photo in [reference/photos](../photos/).
 - **The AI chat is made up** (`chat.html`), and looks like no real product. No AI answers while the film is made. What the chat types is `page-tests/answers/lights.md`, which an AI wrote before with the prompt of VIBE. The prompt that is pasted is the one that the page copies.
 
 | File | What it does |
@@ -142,7 +142,7 @@ The files in `loader/`:
 
 ## Install the firmware from the page
 
-The button **Firmware** opens a window that installs the Studio firmware on an F4, or puts back a copy of the firmware that it had. This uses WebUSB, and the bootloader that is in the chip (`2E3C:DF11`). On Windows, that bootloader needs the WinUSB driver once: see the [README](../../README.md).
+The button **Firmware** opens a window that installs the Studio firmware on an F4, or puts back a copy of the firmware that it had. This uses WebUSB, and the bootloader that is in the chip (`2E3C:DF11`). On Windows, that bootloader needs the WinUSB driver once: see [Make a backup](../keychron-f4-he-8k.md#make-a-backup).
 
 1. The page reads all 256 KB of the flash, and saves them as `f4-copy-….bin`. Nothing is written before that.
 2. It looks for the USB ID `3434:0464` in what it read. It refuses another keyboard with the same chip. An F4 with incomplete firmware may have no ID: then the page says that it cannot see what it is.
@@ -152,7 +152,7 @@ The button **Firmware** opens a window that installs the Studio firmware on an F
 
 The page never uses the second part of the bootloader (the option bytes of the chip), and never erases the whole chip or unlocks it. When something goes wrong while it writes, the F4 does not start, but its bootloader still works: do the steps again.
 
-Tested on 27 December 2026 with a simulated bootloader (unplugging at several moments, a wrong byte, another keyboard, a wrong file, no driver), and then on the real F4 in Chrome on Windows. The page put the original firmware of Keychron back, and then installed the Studio firmware on it. The copy that it made in between was identical to the original backup. Not tested: macOS, Linux, and Edge.
+Tested with a simulated bootloader (unplugging at several moments, a wrong byte, another keyboard, a wrong file, no driver), and then on the real F4 in Chrome on Windows. The page put the original firmware of Keychron back, and then installed the Studio firmware on it. The copy that it made in between was identical to the original backup. Not tested: macOS, Linux, and Edge.
 
 ## Build the firmware
 
@@ -181,7 +181,7 @@ node test_loader.js qemu-system-arm $P/firmware-test/f4.elf
 
 The test sends all examples and a program with 60,000 characters of calculations to the emulator, and compares what they do with the simulator. It also runs 26 programs with mistakes, and tests the transfer, the kept program and the numbers. The loader, the start-up code and the interrupt code are the real ones. The keys, the USB connection, the lights and the flash are not.
 
-## Results on 27 December 2026
+## Results
 
 | | GCC 14.2 | Clang in WebAssembly | with the program loader |
 |---|---|---|---|
@@ -199,9 +199,9 @@ The build without the program loader, compared with the GCC build:
 - 113 sizes, alignments and positions of data structures are the same, including those of the saved settings.
 - There are no double-precision calculations, and nothing unlocks the option bytes of the chip.
 
-The build without the program loader was flashed to the keypad on 27 December 2026 and read back without differences. It starts, Windows sees all its parts, the key layout and the four sensors read correctly, and all four keys and the lights work.
+The build without the program loader was flashed to the keypad and read back without differences. It starts, Windows sees all its parts, the key layout and the four sensors read correctly, and all four keys and the lights work.
 
-The build with the program loader was flashed on the same day, and read back without differences. Programs run on the real chip: 9,592 bytes arrive in about 60 ms, and ten programs with mistakes were all stopped, as in the emulator. A first build had a fault that all Clang builds before it had too (see "Good to know"): sometimes a `float` changed when an interrupt came. The build of 93,104 bytes has the correction. On the real chip, it gave the right 62,679 characters of calculations in three of three runs. All four keys, the lights, and running and keeping a program from the page work.
+The build with the program loader was also flashed, and read back without differences. Programs run on the real chip: 9,592 bytes arrive in about 60 ms, and ten programs with mistakes were all stopped, as in the emulator. A first build had a fault that all Clang builds before it had too (see "Good to know"): sometimes a `float` changed when an interrupt came. The build of 93,104 bytes has the correction. On the real chip, it gave the right 62,679 characters of calculations in three of three runs. All four keys, the lights, and running and keeping a program from the page work.
 
 ## Good to know
 

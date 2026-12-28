@@ -6,7 +6,7 @@
 import os, numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
-src = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../src/img/keychron-f4-he.jpg')).convert('RGB')
+src = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../photos/keychron-f4-he.jpg')).convert('RGB')
 K = src.width / 2501
 im = (np.asarray(src, np.float32) / 255) ** 2.2
 free = np.ones(im.shape[:2], np.float32)
