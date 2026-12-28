@@ -54,12 +54,6 @@ class F4 {
   check('Win+H', f4.press(2, 3.5), ['8 11', '0']);
   check('Enter', f4.press(3, 3.5), ['0 40', '0']);
   check('nothing at 1.6 mm', f4.press(3, 1.6), []);
-  f4 = new F4(programs['Deep Enter']);
-  check('Deep Enter at 2.8 mm', f4.press(3, 2.8), []);
-  check('Deep Enter at 3.2 mm', f4.press(3, 3.2), ['0 40', '0']);
-  f4 = new F4(programs['Two in one']);
-  check('copy', f4.press(2, 2), ['1 6', '0']);
-  check('cut', f4.press(2, 3.4), ['1 27', '0']);
   f4 = new F4(programs['Scroll and volume']);
   check('volume up', f4.press(3, 3.5).slice(0, 2), ['media 233', 'media 0']);
   f4 = new F4(programs['AI prompts']);

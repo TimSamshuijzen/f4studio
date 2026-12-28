@@ -59,7 +59,7 @@ test(80, {}, async (c) => {
   await c.sleep(150);
   ok('typed', (await c.text('typed')) === 'Explain this code in simple words. \n', await c.text('typed'));
   await c.shot('prompts.png');
-  await c.eval("$('clear').click(); load(EXAMPLES[6].code,'Mouse')");
+  await c.eval("$('clear').click(); load(EXAMPLES[4].code,'Mouse')");
   await c.until("$('status').textContent === 'Running'");
   await c.sleep(100);
   await c.mouse('mousePressed', ...at(3, 3));
@@ -68,7 +68,7 @@ test(80, {}, async (c) => {
   await c.sleep(150);
   ok('mouse moves right', /^Mouse → \d+$/.test((await c.sent())[0]) && (await c.eval('pointer.x')) > 100, await c.sent());
   await c.shot('mouse.png');
-  await c.eval("load(EXAMPLES[5].code,'Scroll')");
+  await c.eval("load(EXAMPLES[3].code,'Scroll')");
   await c.until("$('status').textContent === 'Running'");
   await c.sleep(100);
   await c.mouse('mousePressed', ...at(1, 3));
@@ -121,9 +121,9 @@ test(80, {}, async (c) => {
   await c.sleep(120);
   ok('own program', (await c.text('typed')) === 'Hi!', await c.text('typed'));
   // an example in its place
-  await c.eval('load(EXAMPLES[3].code, EXAMPLES[3].name)');
+  await c.eval('load(EXAMPLES[2].code, EXAMPLES[2].name)');
   await c.until("$('status').textContent === 'Running'");
-  ok('an example after own code', (await c.text('output')) === 'Loaded: Deep Enter.', await c.text('output'));
+  ok('an example after own code', (await c.text('output')) === 'Loaded: AI prompts.', await c.text('output'));
   // programs that go wrong
   await c.eval(`load('#include "f4.h"\\nvoid loop(void) { if (f4_ms() > 200) while (true) f4_ms(); }', 'x')`);
   await c.until("$('status').textContent === 'Running'");

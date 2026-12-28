@@ -53,9 +53,9 @@ module.exports = async (a) => {
   a.cam(420, 236, 1.8, 2.5);
   a.say('Or start from an example.', 4.2, 1.1);
   await a.move(['#examples button:nth-child(2)', .5, .6], 1.5); await a.wait(.25);
-  for (const k of [3, 4, 5, 6, 7, 8]) { await a.move([`#examples button:nth-child(${k})`, .5, .55 + .06 * (k % 2)], .27, 0); await a.wait(.03); }
+  for (const k of [3, 4, 5, 6]) { await a.move([`#examples button:nth-child(${k})`, .5, .55 + .06 * (k % 2)], .27, 0); await a.wait(.03); }
   a.cam(560, 330, 1.45, 2.2, -.5);
-  await a.click(['#examples button:nth-child(9)', .5, .55], .4);
+  await a.click(['#examples button:nth-child(7)', .5, .55], .4);
   await a.until("$('status').textContent === 'Running'");
   await a.wait(.8);
   // ---- 5. Run on F4: the memory game ----

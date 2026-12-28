@@ -20,23 +20,23 @@ test(80, {}, async (c) => {
   await c.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] });
   await c.running();
   // the gallery
-  ok('nine cards, the first is lit', (await c.eval('cards.length')) === 9 && (await lit()) === '0', await lit());
-  ok('each card has its own look', (await c.eval('EXAMPLES.every(x => LOOKS[x.name])')) && (await c.eval('Object.keys(LOOKS).length')) === 9, 0);
+  ok('seven cards, the first is lit', (await c.eval('cards.length')) === 7 && (await lit()) === '0', await lit());
+  ok('each card has its own look', (await c.eval('EXAMPLES.every(x => LOOKS[x.name])')) && (await c.eval('Object.keys(LOOKS).length')) === 7, 0);
   ok('each icon exists', await c.eval('[...Object.values(LOOKS).flat().map(x=>x[0]), ...IDEAS.map(x=>x[1])].every(n => !n || ICONS[n])'), 0);
-  await c.click('.card:nth-child(6)');
+  await c.click('.card:nth-child(4)');
   await c.running();
-  ok('a card loads and runs', (await lit()) === '5' && /Loaded: Scroll and volume/.test(await c.text('output')), await c.text('output'));
+  ok('a card loads and runs', (await lit()) === '3' && /Loaded: Scroll and volume/.test(await c.text('output')), await c.text('output'));
   ok('and has no focus after a click', await c.eval('document.activeElement === document.body'), 0);
   await c.eval("$('source').focus(); $('source').setSelectionRange(0,0)");
   await c.key('keyDown', 'x', 'KeyX', 88, 0, 'x');
   await c.key('keyUp', 'x', 'KeyX', 88);
   ok('no card is lit for changed code', (await lit()) === '', await lit());
   await c.eval("document.execCommand('undo')");
-  ok('undo lights it again', (await lit()) === '5', await lit());
+  ok('undo lights it again', (await lit()) === '3', await lit());
   await c.eval("$('source').blur()");
-  await c.eval('cards[7].focus()');
+  await c.eval('cards[5].focus()');
   await c.enter();
-  ok('a card works with the keyboard', (await lit()) === '7', await lit());
+  ok('a card works with the keyboard', (await lit()) === '5', await lit());
   await c.running();
   // about
   await c.click('#about-open');

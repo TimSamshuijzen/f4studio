@@ -38,7 +38,7 @@ test(75, {}, async (c) => {
   ok(
     'the order',
     (await c.eval('EXAMPLES.map(x=>x.name).join()')) ===
-      'My program,AI coding keys,AI prompts,Deep Enter,Two in one,Scroll and volume,Mouse,Rapid trigger, for games,Memory game',
+      'My program,AI coding keys,AI prompts,Scroll and volume,Mouse,Rapid trigger, for games,Memory game',
     0,
   );
   await c.click('.card:nth-child(6)');
