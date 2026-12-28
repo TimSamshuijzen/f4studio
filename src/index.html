@@ -79,7 +79,7 @@
   .tabs [aria-pressed]:hover { color: var(--text); }
   .tabs [aria-pressed=true] { background: var(--code); color: var(--text); box-shadow: inset 0 2px 0 var(--yellow); }
   .tabs [aria-pressed]:focus-visible { outline-offset: -3px; }
-  .read-only { align-self: center; margin: 0 12px; color: var(--quiet); font-size: 10.5px; font-weight: 600; letter-spacing: .08em; line-height: 13px; }
+  .read-only { align-self: center; margin: 0 12px; padding: 2px 7px; border: 1px solid #7ab8ff66; border-radius: 4px; background: #7ab8ff24; color: #b5d6ff; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; line-height: 13px; text-align: center; }
   #tab-api[aria-pressed=false] + .read-only { visibility: hidden; }
   .below { display: flex; gap: 11px; min-height: 0; }
   .result { flex: 1; }
@@ -385,7 +385,8 @@
     .steps .button { width: 100%; }
     footer { padding: 10px 12px 16px; }
   }
-  @media (max-width: 380px) { .bar { gap: 5px; } .button:not(.small) { gap: 6px; padding: 0 9px; } .banner nav { gap: 6px; } .tabs [aria-pressed] { padding: 0 9px; } .read-only { margin: 0 5px; } .vibe-key { margin-right: 11px; } }
+  @media (max-width: 440px) { .read-only { flex: 0 0 min-content; margin: 0 6px; padding: 1px 4px; font-size: 10px; letter-spacing: .02em; line-height: 11px; } }  /* in two lines */
+  @media (max-width: 380px) { .bar { gap: 5px; } .button:not(.small) { gap: 6px; padding: 0 9px; } .banner nav { gap: 6px; } .tabs [aria-pressed] { padding: 0 7px; } .read-only { margin: 0 3px; } .vibe-key { margin-right: 11px; } }
   @media (pointer: coarse) {  /* a phone or a tablet */
     .code pre, .code textarea { font-size: 16px; line-height: 24px; }  /* a smaller text box makes an iPhone zoom in */
     .letter, .hint span { display: none; }
