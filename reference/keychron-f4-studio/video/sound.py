@@ -20,11 +20,12 @@ def tick(f, decay, length=.05, body=0, bodydecay=.02, noise=1.):   # a small noi
     n *= np.minimum(1, t/.0006); n[-240:] *= np.linspace(1, 0, 240); return n/np.abs(n).max()
 W = 1536
 for (t, name, *more) in F['sounds']:
-    m = more[0] if more else {}; j = 1+rng.normal(0, .035); fr = F['frames'][min(len(F['frames'])-1, int(t*60))]; pan = (fr['x']/W-.5)*.5
+    m = more[0] if more else {}; j = 1+rng.normal(0, .035); fr = F['frames'][min(len(F['frames'])-1, int(t*60))]; x = fr['x']; pan = (x/W-.5 if x < 1636 else (x-1736)/1120-.5)*.5   # the second window is the AI chat
     if name == 'click': put(near, t, tick(2600*j, .0035, .04, 420*j, .006), .20, pan)
     elif name == 'unclick': put(near, t, tick(3400*j, .0028, .03, 610*j, .004), .11, pan)
     elif name == 'type': put(near, t, tick(1900*j*(1+.25*rng.random()), .006, .06, 235*j, .011, .8), .105*(.8+.4*rng.random()), -.12+.2*rng.random())
     elif name == 'space': put(near, t, tick(1250*j, .008, .07, 165*j, .016, .7), .13, 0)
+    elif name == 'ai': put(near, t, tick(3900*j*(1+.2*rng.random()), .0022, .02), .011*(.5+rng.random()), .1*rng.normal())   # the AI writes: very quiet
     elif name == 'thock-soft': put(near, t, tick(1500*j, .007, .08, 190*j, .018, .6), .15, pan)
     elif name == 'thack-soft': put(near, t, tick(2300*j, .005, .05, 330*j, .008, .7), .08, pan)
     elif name == 'thock': put(near, t, tick(1050*j, .010, .14, 138*j*(1+.06*m['key']), .030, .55), .34, [-.18, .18, -.18, .18][m['key']])
@@ -35,6 +36,7 @@ def air(t, d, gain, up=True):  # the F4 comes and goes
 for c in F['cues']:
     if c.get('name') == 'f4 in': air(c['t']+.05, .95, .055)
     if c.get('name') == 'f4 out': air(c['t'], .6, .035, False)
+    if c.get('name') in ('to chat', 'to page'): air(c['t']+.2, 1.6, .03, c['name'] == 'to chat')
     if c.get('name') == 'f4 full': air(c['t'], 2.3, .075)
 full = [c['t'] for c in F['cues'] if c.get('name') == 'f4 full'][0]; title = [c['t'] for c in F['cues'] if c.get('name') == 'title'][0]
 # ---- The chords: 84 beats a minute, a chord for each 8 beats ----

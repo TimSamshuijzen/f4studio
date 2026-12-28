@@ -16,6 +16,7 @@ W, H, FPS, D = 1920, 1080, 60, 2.5
 F = json.load(open(f'{TAKE}/film.json')); FR, CUES = F['frames'], F['cues']; END = len(FR)/FPS
 K = 1.07            # how large the page is at zoom 1
 PADX, PADY, BAR = 760, 620, 110   # in the pixels of the filmed page (2.5 for each pixel of the page)
+WINDOWS = {'page': (0, 1536), 'chat': (1736, 1120)}   # where each window starts, and its width, in pixels of the page. See CHAT in script.js
 def ease(x): x = min(1, max(0, x)); return x*x*x*(x*(6*x-15)+10)
 def out(x): x = min(1, max(0, x)); return 1-(1-x)**4
 def cue(name): return [c['t'] for c in CUES if c.get('name') == name]
@@ -23,7 +24,8 @@ def cue(name): return [c['t'] for c in CUES if c.get('name') == name]
 # ---- The camera: each move is added to the ones before it, so moves can overlap without a jerk ----
 def aim(x, y, z):  # not much more than the window itself: a small edge around it, and below it room for the caption
     s = z*K; w, h = W/2/s, H/2/s
-    x = 768 if 2*w > 1536+88 else min(max(x, w-44), 1580-w)
+    x0, width = WINDOWS['page' if x < 1636 else 'chat']
+    x = x0+width/2 if 2*w > width+88 else min(max(x, x0+w-44), x0+width+44-w)
     y = 438 if 2*h > 908+90 else min(max(y, h-68), 864+74-h)
     return x, y, np.log(s)
 CAMS = [(c['t'], *aim(*c['cam']), c['d']) for c in CUES if 'cam' in c]
@@ -83,8 +85,10 @@ def rounded(w, h, r, s=4):
     m = Image.new('L', (w*s, h*s), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, w*s-1, h*s-1), r*s, fill=255); return m.resize((w, h), Image.LANCZOS)
 class S: pass
 def setup():
-    S.world = Image.new('RGB', (3840+2*PADX, 2160+BAR+2*PADY)); S.world.paste(Image.open('art/bar.png').convert('RGB'), (PADX, PADY)); S.shot = None
-    S.mask = Image.new('L', S.world.size, 0); m = Image.new('L', (3840, 2160+BAR), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, 3839, 2160+BAR-1), 30, fill=255); S.mask.paste(m, (PADX, PADY))
+    x, w = WINDOWS['chat']; S.world = Image.new('RGB', (int((x+w)*D)+2*PADX, 2160+BAR+2*PADY)); S.mask = Image.new('L', S.world.size, 0); S.shot = {}
+    for name, bar in (('page', 'bar'), ('chat', 'bar-chat')):
+        x, w = [int(v*D) for v in WINDOWS[name]]; S.world.paste(Image.open(f'art/{bar}.png').convert('RGB'), (PADX+x, PADY))
+        m = Image.new('L', (w, 2160+BAR), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, w-1, 2160+BAR-1), 30, fill=255); S.mask.paste(m, (PADX+x, PADY))
     small = S.mask.resize((S.world.width//8, S.world.height//8), Image.BILINEAR); S.shadow = small.filter(ImageFilter.GaussianBlur(16))
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); u, v = xx/W, yy/H; b = np.zeros((H, W, 3), np.float32)+np.array([23, 26, 29])
     for (cx, cy, col, r) in [(.0, .0, (70, 22, 24), .55), (1., .0, (70, 48, 8), .5), (.0, 1., (16, 34, 78), .6), (1., 1., (8, 56, 28), .55)]: b += np.array(col, np.float32)*np.exp(-(((u-cx)*1.5)**2+(v-cy)**2)/r**2*1.6)[..., None]*.62
@@ -92,7 +96,7 @@ def setup():
     S.scrim = (np.clip((np.arange(H)-880)/150, 0, 1)**1.3)[:, None, None].astype(np.float32)
     S.point = {n: Image.open(f'art/{n}.png') for n in ('arrow', 'hand', 'beam')}
     S.says = [np.asarray(Image.open(f'art/say{k}.png'), np.float32) for k in range(len(json.load(open('art/says.json'))))]
-    S.title = [np.asarray(Image.open(f'art/title{k}.png'), np.float32) for k in (1, 2, 3)]; S.chip = np.asarray(Image.open('art/chip.png'), np.float32)
+    S.title = [np.asarray(Image.open(f'art/title{k}.png'), np.float32) for k in (1, 2, 3)]; S.chip, S.keys = [np.asarray(Image.open(f'art/{name}.png'), np.float32) for name in ('chip', 'keys')]
 def over(im, art, x, y, alpha=1.0):  # art: with alpha; x and y can be between two pixels
     if alpha <= .003: return
     ix, iy = int(np.floor(x)), int(np.floor(y)); fx, fy = x-ix, y-iy
@@ -113,11 +117,15 @@ def frame(n):
     t = n/FPS; fr = FR[n]; cx, cy, s = camera(t); k = s/D
     full = cue('f4 full')[0]; grown = ease((t-full)/2.3)
     if grown < 1:
-        if S.shot != fr['shot']: S.world.paste(Image.open(f"{TAKE}/{fr['shot']:05d}.png").convert('RGB'), (PADX, PADY+BAR)); S.shot = fr['shot']
         X, Y = PADX+cx*D, PADY+BAR+cy*D; box = (X-W/2/k, Y-H/2/k, X+W/2/k, Y+H/2/k)
         assert box[0] >= 0 and box[1] >= 0 and box[2] <= S.world.width and box[3] <= S.world.height, (t, box)
+        for name, shot in (('page', fr['shot']), ('chat', fr['chat'])):   # the windows that the camera sees
+            x, w = [v*D for v in WINDOWS[name]]
+            if box[2] < PADX+x-4 or box[0] > PADX+x+w+4: continue
+            assert shot >= 0, (t, name, 'was not filmed')
+            if S.shot.get(name) != shot: S.world.paste(Image.open(f'{TAKE}/{name}-{shot:05d}.png').convert('RGB'), (PADX+int(x), PADY+BAR)); S.shot[name] = shot
         page = np.asarray(S.world.resize((W, H), Image.LANCZOS, box=box, reducing_gap=None), np.float32)
-        inside = box[0] > PADX+40 and box[1] > PADY+40 and box[2] < PADX+3800 and box[3] < PADY+BAR+2120
+        inside = box[1] > PADY+40 and box[3] < PADY+BAR+2120 and any(box[0] > PADX+x*D+40 and box[2] < PADX+(x+w)*D-40 for x, w in WINDOWS.values())
         if inside: im = page.copy()
         else:
             m = np.asarray(S.mask.resize((W, H), Image.LANCZOS, box=box), np.float32)[..., None]/255; off = 26/k
@@ -131,6 +139,8 @@ def frame(n):
                 d = np.abs(np.hypot(xx-(px-ix), yy-(py-iy))-r); ring = np.clip(1.9-d, 0, 1)*(1-q)**1.5*.75; art = np.zeros((2*R+1, 2*R+1, 4), np.float32)+255; art[..., 3] = ring*255; over(im, art, ix-R, iy-R)
         shape = {'text': 'beam', 'pointer': 'hand'}.get(fr['shape'], 'arrow'); size = 1.42*s**.62*(.93 if fr['down'] else 1); a = S.point[shape]; w = max(8, round(48*size))
         art = np.asarray(a.resize((w, w), Image.LANCZOS, reducing_gap=3), np.float32); over(im, art, W/2+(fr['x']-cx)*s-w/6-(.0 if shape != 'beam' else 0), H/2+(fr['y']-cy)*s-w/6, 1-HIDE[n])
+        for t0 in cue('keys'):   # Ctrl+V, beside the pointer
+            q = ease((t-t0+.1)/.22)*(1-ease((t-t0-1.05)/.35)); over(im, S.keys, W/2+(fr['x']-cx)*s+34, H/2+(fr['y']-cy)*s-150+10*(1-q), q)
     else: im = np.zeros((H, W, 3), np.float32)
     # ---- captions ----
     for i, (t0, d) in enumerate(SAYS):

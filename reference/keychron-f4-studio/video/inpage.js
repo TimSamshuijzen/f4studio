@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tim Samshuijzen
 //
-// inpage.js - runs in the page before its own code: a clock that the film moves, frame by frame, and a made-up F4 behind
+// inpage.js - runs in the page, and in the chat, before their own code: a clock that the film moves, frame by frame, and a made-up F4 behind
 // WebHID that answers as the real one does (the commands of loader/f4_loader.c) and runs the program that the page compiled.
 (() => {
   const real = { now: performance.now.bind(performance), setTimeout: setTimeout.bind(window), Worker, setInterval: setInterval.bind(window) };
@@ -18,6 +18,7 @@
       next(until) { let best; for (const t of list.values()) if (t.at <= until && (!best || t.at < best.at || (t.at === best.at && t.id < best.id))) best = t; return best; },
       fire(t) { now = Math.max(now, t.at); if (t.every) t.at += t.every; else list.delete(t.id); t.work(...t.args); },
       to(t) { now = t; },
+      set(t) { for (const x of list.values()) x.at = Math.round(x.at + t - now); now = t; },
     };
   };
   const main = clock(window, real.now());
@@ -50,7 +51,7 @@
     step(ms) { return new Promise((r) => { let left = 1 + (this.acks ?? 0); this.acks = 0; this.ack = () => { if (!--left) { this.ack = null; r(); } }; this.w.postMessage({ film: { hold: true, ms } }); }); }
   };
 
-  film.hold = () => { film.held = true; };
+  film.hold = () => { film.held = true; main.set(1e6); };  // always the same time, so that each film is exactly the same
   const seen = new WeakMap();
   film.animate = (ms) => {  // CSS transitions and animations follow the same clock
     let busy = false;
@@ -76,9 +77,9 @@
     for (const name of ['input', 'focus', 'blur', 'scroll', 'selectionchange', 'close', 'toggle']) document.addEventListener(name, () => { film.dirty = true; }, true);
   });
 
-  // ---- The clipboard: only in this page ----
-  let clip = '';
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { clip = t; }, readText: async () => film.answer ?? clip } });
+  // ---- The clipboard: only in this page. carry() of film.js takes it to the other window ----
+  film.clip = '';
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { film.clip = t; }, readText: async () => film.clip } });
 
   // ---- The F4: the commands of f4_loader.c, and the program as the simulator runs it ----
   const f4 = window.f4real = { lights: [0, 1, 2, 3].map(() => [0, 0]), travel: [0, 0, 0, 0], state: 0, saved: [], random: [], log: [], press: [[], [], [], []] };

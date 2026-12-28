@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Copyright (C) 2026 Tim Samshuijzen -->
+<!-- chat.html - the AI chat in the video. It is made up, and no AI is behind it: it types film.reply, which script.js gives.
+     inpage.js moves its clock, and has the clipboard. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI chat</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  :root { --text: #20262d; --quiet: #67707b; --line: #d9dfe6; --main: #3459c9; }
+  body { height: 100vh; overflow: hidden; background: #f1f4f7; color: var(--text); font: 15px/1.55 "Segoe UI", sans-serif; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  h1 { position: absolute; top: 262px; width: 100%; text-align: center; font-size: 27px; font-weight: 600; letter-spacing: -.01em; transition: opacity .2s; }
+  .sent h1 { opacity: 0; }
+
+  #thread { position: absolute; inset: 0; overflow: hidden; padding: 30px 180px 176px; }
+  .mine { width: fit-content; max-width: 590px; margin: 0 0 26px auto; padding: 13px 18px 11px; border-radius: 18px 18px 5px 18px; background: #dbe4fb; animation: come .35s ease-out; }
+  .mine div { max-height: 139px; overflow: hidden; white-space: pre-wrap; mask-image: linear-gradient(#000 62%, #0000); }
+  .mine button { padding: 2px 0 0; color: var(--main); font-size: 13.5px; font-weight: 600; }
+  .answer { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 16px; animation: come .35s ease-out; }
+  .who { height: 32px; border-radius: 50%; background: var(--main); color: #fff; text-align: center; font-size: 13px; font-weight: 700; line-height: 31px; }
+  @keyframes come { from { opacity: 0; transform: translateY(12px); } }
+
+  .dots { display: flex; gap: 6px; padding: 12px 0; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: #8b96a4; animation: dot 1s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .16s; }
+  .dots i:nth-child(3) { animation-delay: .32s; }
+  @keyframes dot { 0%, 70%, 100% { opacity: .3; } 30% { opacity: 1; transform: translateY(-3px); } }
+
+  .code { border-radius: 12px; overflow: hidden; background: #1c2128; color: #d5dae0; }
+  .code header { padding: 7px 18px; background: #282e37; color: #a5afba; font-size: 13px; }
+  .code pre { padding: 13px 18px 16px; font: 13px/1.56 "Cascadia Mono", Consolas, monospace; overflow: hidden; }
+  .c { color: #8c98a5; } .s { color: #a3d9a0; } .p { color: #d7a6f0; } .n { color: #f2b27a; } .k { color: #f0c866; } .f { color: #86bbff; }
+  .cursor { display: inline-block; width: 8px; height: 16px; margin-left: 2px; border-radius: 2px; background: #86bbff; vertical-align: -3px; }
+  .text { padding-top: 15px; }
+  .text .cursor { background: var(--main); }
+  .text ul { padding: 5px 0 0 20px; }
+  .text li { padding-top: 3px; }
+
+  .actions { display: flex; gap: 4px; height: 38px; margin: 9px 0 0 -9px; color: var(--quiet); font-size: 14px; font-weight: 600; animation: come .3s ease-out; }
+  .actions button { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 11px 1px 9px; border-radius: 9px; transition: background .12s, color .12s; }
+  .actions button:hover { background: #dfe5ec; color: var(--text); }
+  .actions svg { width: 18px; height: 18px; }
+  #copy { width: 88px; }
+  #copy.done { color: #177a43; }
+
+  /* where you write: in the middle of a new chat, and at the bottom after that */
+  #below { position: absolute; inset: auto 0 0; height: 150px; background: linear-gradient(#f1f4f700, #f1f4f7 34px); opacity: 0; }
+  .sent #below { opacity: 1; }
+  #box { position: absolute; left: 180px; top: 322px; width: 760px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 8px 28px #1f2d4214; transition: top .5s cubic-bezier(.3, .1, .1, 1); }
+  .sent #box { top: 732px; }
+  #ask { display: block; width: calc(100% - 12px); height: 41px; padding: 15px 10px 0 20px; border: 0; outline: 0; resize: none; background: none; color: inherit; font: inherit; caret-color: transparent; overflow: hidden; transition: height .28s cubic-bezier(.3, .1, .1, 1); }
+  #ask.long { height: 249px; overflow-y: auto; scrollbar-color: #b9c2cc #0000; }
+  #ask::placeholder { color: #7f8893; }
+  #caret { position: absolute; left: 18px; top: 17px; width: 1.6px; height: 20px; background: var(--text); display: none; }
+  #ask:focus:placeholder-shown ~ #caret { display: block; }
+  .tools { display: flex; justify-content: space-between; padding: 9px 11px 11px; color: var(--quiet); }
+  .tools button { width: 38px; height: 38px; padding: 9px; border-radius: 50%; }
+  .tools svg { display: block; width: 20px; height: 20px; }
+  #send { background: var(--main); color: #fff; stroke-width: 1.8; transition: background .15s; }
+  #send:hover { background: #2748ac; }
+  #send:disabled { background: #c6cdd6; }
+</style>
+</head>
+<body>
+<h1>What do you want to make?</h1>
+<div id="thread"></div>
+<div id="below"></div>
+<div id="box">
+  <textarea id="ask" placeholder="Write a message" aria-label="Message" spellcheck="false"></textarea>
+  <div id="caret"></div>
+  <div class="tools">
+    <button aria-label="Add a file"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button>
+    <button id="send" aria-label="Send" disabled><svg viewBox="0 0 20 20"><path d="M10 16.2V4M4.8 9.2 10 4l5.2 5.2"/></svg></button>
+  </div>
+</div>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const ICONS = {
+  copy: '<svg viewBox="0 0 18 18"><rect x="6.5" y="6.5" width="8.5" height="8.5" rx="1.8"/><path d="M11.5 3.8V3.6c0-.9-.7-1.6-1.6-1.6H4.6C3.7 2 3 2.7 3 3.6v5.3c0 .9.7 1.6 1.6 1.6h.2"/></svg>',
+  done: '<svg viewBox="0 0 18 18"><path d="m3.5 9.6 3.7 3.7 7.3-8.2"/></svg>',
+  again: '<svg viewBox="0 0 18 18"><path d="M14.7 7.4A6 6 0 1 0 15 9.6M15 3.6v4h-4"/></svg>',
+};
+const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+// ---- What you write ----
+$('ask').oninput = () => {
+  $('send').disabled = !$('ask').value.trim();
+  $('ask').classList.toggle('long', $('ask').value.split('\n').length > 3);
+  $('ask').scrollTop = 0;  // the film shows the start of the prompt
+};
+$('ask').onkeydown = async (event) => {
+  if (!event.ctrlKey || event.key !== 'v') return;
+  event.preventDefault();
+  $('ask').value += await navigator.clipboard.readText();
+  $('ask').dispatchEvent(new Event('input'));
+};
+
+// ---- The answer: it appears word by word, slowly at first ----
+const WORDS = /^(auto|bool|break|case|char|const|continue|default|do|double|else|enum|extern|false|float|for|if|int|long|return|short|signed|sizeof|static|struct|switch|true|typedef|union|unsigned|void|while|u?int\d+_t)$/;
+const TOKEN = /(\/\/.*)|("[^"\n]*"?)|(^[ \t]*#[ \t]*[a-z]+)|\b(\d[\w.]*)|\b([A-Za-z_]\w*)/gm;
+const colours = (code) => {
+  let html = '', last = 0;
+  for (const match of code.matchAll(TOKEN)) {
+    const [all, comment, string, start, number, word] = match;
+    const kind = comment ? 'c' : string ? 's' : start ? 'p' : number ? 'n' : WORDS.test(word) ? 'k' : /^f4_|^[A-Z][A-Z0-9_]+$/.test(word) ? 'f' : '';
+    html += escapeHtml(code.slice(last, match.index)) + (kind ? `<span class="${kind}">${escapeHtml(all)}</span>` : escapeHtml(all));
+    last = match.index + all.length;
+  }
+  return html + escapeHtml(code.slice(last));
+};
+const lines = (text) => text.trim().split('\n').map((line) => (line.startsWith('- ') ? `<ul><li>${escapeHtml(line.slice(2))}</li></ul>` : `<p>${escapeHtml(line)}</p>`)).join('').replace(/<\/ul><ul>/g, '');
+const SLOW = 210, FAST = 820, RAMP = 2.6;  // characters a second, and the seconds between them
+const typed = (s) => { const r = Math.min(s, RAMP); return SLOW * s + (FAST - SLOW) * (r * r / (2 * RAMP) + Math.max(0, s - RAMP)); };
+
+const chat = window.chat = { state: 'new' };
+const down = (part = .2) => { const box = $('thread'), left = box.scrollHeight - box.clientHeight - box.scrollTop; if (left > .3) { box.scrollTop += Math.max(.4, left * part); film.dirty = true; } };
+
+$('send').onclick = () => {
+  const text = $('ask').value, reply = film.reply;
+  $('ask').value = '';
+  $('ask').style.transition = 'none';
+  $('ask').dispatchEvent(new Event('input'));
+  $('ask').blur();
+  document.body.classList.add('sent');
+  $('thread').innerHTML = `<div class="mine"><div></div><button>Show more</button></div>`;
+  $('thread').querySelector('.mine div').textContent = text;
+  chat.state = 'thinking';
+  setTimeout(() => {
+    $('thread').insertAdjacentHTML('beforeend', `<div class="answer"><div class="who">AI</div><div id="reply"><div class="dots"><i></i><i></i><i></i></div></div></div>`);
+  }, 350);
+  setTimeout(() => write(reply), 1250);
+};
+
+function write(reply) {
+  const [, code, after] = /^```c\n([\s\S]*?)```\n([\s\S]*)$/.exec(reply), all = code.length + after.length, start = performance.now();
+  $('reply').innerHTML = '<div class="code"><header>C</header><pre></pre></div><div class="text"></div>';
+  const [pre, text] = [$('reply').querySelector('pre'), $('reply').querySelector('.text')], cursor = '<span class="cursor"></span>';
+  chat.state = 'typing';
+  let shown = -1;
+  const timer = setInterval(() => {
+    let n = Math.min(all, Math.floor(typed((performance.now() - start) / 1000)));
+    while (n < all && /\w/.test((code + after)[n])) n--;  // whole words
+    if (n > shown) {
+      shown = n;
+      pre.innerHTML = colours(code.slice(0, n).trimEnd()) + (n < code.length ? cursor : '');
+      text.innerHTML = n > code.length ? lines(after.slice(0, n - code.length)) : '';
+      if (n === all) {
+        clearInterval(timer);
+        $('reply').insertAdjacentHTML('beforeend', `<div class="actions"><button id="copy">${ICONS.copy}<span>Copy</span></button><button>${ICONS.again}<span>Try again</span></button></div>`);
+        $('copy').onclick = async () => {
+          await navigator.clipboard.writeText(reply);
+          $('copy').className = 'done';
+          $('copy').innerHTML = `${ICONS.done}<span>Copied</span>`;
+        };
+        chat.state = 'done';
+      }
+    }
+  }, 16);
+  setInterval(() => down(), 16);
+}
+</script>
+</body>
+</html>

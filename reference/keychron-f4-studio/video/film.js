@@ -1,20 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tim Samshuijzen
 //
-// film.js - films the page as one take: node film.js [folder] [from second] [to second] [every nth frame]
-// Each picture has 3840 by 2160 pixels; film.json has the pointer, the camera, the sounds and the F4 for each frame.
-const { serve, chrome, sleep } = require('./chrome.js'), fs = require('fs'), path = require('path');
+// film.js - films F4 Studio and the AI chat as one take: node film.js [folder] [from second] [to second] [every nth frame]
+// Each pixel of a page is 2.5 pixels in the pictures; film.json has the pointer, the camera, the sounds and the F4 for each frame.
+// Three programs (or FILMS) do this at the same time. Each plays the whole film, but makes only the pictures of its own pieces of 10 seconds.
+const { serve, chrome, sleep } = require('./chrome.js'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const OUT = process.argv[2] ?? 'take', FROM = +(process.argv[3] ?? 0), TO = +(process.argv[4] ?? 1e9), NTH = +(process.argv[5] ?? 1);
+const [PART, PARTS] = (process.argv[6] ?? '').split('/').map(Number), PIECE = 10;
 const FPS = 60, MS = 1000 / FPS, SRC = path.join(__dirname, '../../../src');
-const script = require('./script.js');
-(async () => {
+const script = require('./script.js'), { CHAT } = script;
+
+async function all(jobs) {  // starts the programs, and puts their parts together
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
-  const server = await serve(SRC);
-  const c = await chrome({ args: ['--disable-gpu', '--force-color-profile=srgb', '--font-render-hinting=none'] });
-  await c.send('Emulation.setDeviceMetricsOverride', { width: 1536, height: 864, deviceScaleFactor: 2.5, mobile: false });
-  await c.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-  await c.send('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(__dirname, 'inpage.js'), 'utf8') });
-  await c.send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
+  const codes = await Promise.all(Array.from({ length: jobs }, (_, k) => new Promise((r) => spawn(process.execPath, [__filename, OUT, FROM, TO, NTH, `${k}/${jobs}`], { stdio: 'inherit' }).on('close', r))));
+  if (codes.some(Boolean)) return 1;
+  const parts = codes.map((_, k) => JSON.parse(fs.readFileSync(`${OUT}/film-${k}.json`, 'utf8'))), same = ({ frames, cues, sounds }) => JSON.stringify([cues, sounds, frames.map(({ shot, chat, ...rest }) => rest)]);
+  if (parts.some((part) => same(part) !== same(parts[0]))) { console.log('FAILED: the programs did not play the same film'); return 1; }
+  fs.writeFileSync(`${OUT}/film.json`, JSON.stringify({ ...parts[0], frames: parts[0].frames.map((_, n) => parts[Math.floor(n / FPS / PIECE) % jobs].frames[n]) }));
+  return 0;
+}
+
+async function part() {
+  const server = await serve(SRC, { files: { '/chat.html': path.join(__dirname, 'chat.html') } });
+  const open = async (width, name) => {
+    const c = await chrome({ args: ['--disable-gpu', '--force-color-profile=srgb', '--font-render-hinting=none'] });
+    await c.send('Emulation.setDeviceMetricsOverride', { width, height: 864, deviceScaleFactor: 2.5, mobile: false });
+    await c.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await c.send('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(__dirname, 'inpage.js'), 'utf8') });
+    await c.send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/${name}` });
+    return c;
+  };
+  const c = await open(1536, ''), chat = await open(CHAT.width, 'chat.html');
+  await chat.until("typeof chat === 'object' && document.readyState === 'complete'");
+  await chat.eval("film.reply = " + JSON.stringify(script.ANSWER) + "; film.hold(); film.step(16)");
   await c.until("typeof $ === 'function' && $('status').textContent === 'Running' && $('f4-status').textContent === 'Connected'");
   // compile once for the F4, so that its library is ready: only the first program waits for that
   await c.eval("new Promise((r) => { f4Build = () => r(); compiler.postMessage({ forF4: true, text: code }); })");
@@ -28,45 +46,54 @@ const script = require('./script.js');
     document.documentElement.style.setProperty('scrollbar-color', 'initial'); film.hold(); }`);
   await c.eval('film.step(16)');
 
-  let n = 0, shots = 0, lastShot = -1, under = '', force = true;
+  // the two windows. The chat stands beside F4 Studio; asleep: nothing happens in it; away: the camera does not see it
+  const windows = { page: { c, x: 0, width: 1536, shot: -1, under: '', force: true }, chat: { c: chat, x: CHAT.x, width: CHAT.width, shot: -1, under: '', force: true, asleep: true, away: true } };
+  let n = 0, shots = 0;
   const mouse = { x: 1100, y: 1000, down: false, shape: 'default' }, frames = [], cues = [], sounds = [];
   const t = () => n / FPS, wallStart = Date.now();
   async function frame() {
-    await c.eval(`film.step(${MS})`);
-    const s = JSON.parse(await c.eval(`JSON.stringify((() => { const e = document.elementFromPoint(${mouse.x}, ${mouse.y}); const chain = []; for (let x = e; x; x = x.parentElement) chain.push(x.id || x.className?.baseVal || x.className || x.tagName); const d = film.dirty; film.dirty = false; return { d, u: chain.slice(0, 4).join('>'), c: e ? getComputedStyle(e).cursor : 'default', lights: f4real.lights, travel: f4real.travel.map((x) => +x.toFixed(3)), state: f4real.state, st: $('status').textContent, fs: $('f4-status').textContent }; })())`));
-    if (s.u !== under) { under = s.u; force = true; }
-    mouse.shape = s.c;
-    if (t() >= FROM && t() <= TO && n % NTH === 0 && !(a.dark && t() > a.dark)) {
-      if (s.d || force || lastShot < 0) {
-        const { data } = await c.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
-        fs.writeFileSync(`${OUT}/${String(shots).padStart(5, '0')}.png`, Buffer.from(data, 'base64')); lastShot = shots++;
-      }
-      force = false;
-    } else force = force || s.d;
-    frames.push({ shot: lastShot, x: +mouse.x.toFixed(2), y: +mouse.y.toFixed(2), down: mouse.down, shape: s.c, typing: mouse.typing, lights: s.lights, travel: s.travel, on: s.state });
+    const here = at(); mouse.shape = 'default';
+    await Promise.all(Object.entries(windows).map(async ([name, w]) => {
+      if (w.asleep) return;
+      await w.c.eval(`film.step(${MS})`);
+      const s = JSON.parse(await w.c.eval(`JSON.stringify((() => { const e = ${w === here} ? document.elementFromPoint(${mouse.x - w.x}, ${mouse.y}) : null; const chain = []; for (let x = e; x; x = x.parentElement) chain.push(x.id || x.className?.baseVal || x.className || x.tagName); const d = film.dirty; film.dirty = false; return { d, u: chain.slice(0, 4).join('>'), c: e ? getComputedStyle(e).cursor : 'default' }; })())`));
+      if (s.u !== w.under) { w.under = s.u; w.force = true; }
+      if (w === here) mouse.shape = s.c;
+      if (Math.floor(t() / PIECE) % PARTS === PART && t() >= FROM && t() <= TO && n % NTH === 0 && !w.away && !(a.dark && t() > a.dark)) {
+        if (s.d || w.force || w.shot < 0) {
+          const { data } = await w.c.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
+          fs.writeFileSync(`${OUT}/${name}-${String(n).padStart(5, '0')}.png`, Buffer.from(data, 'base64')); w.shot = n; shots++;
+        }
+        w.force = false;
+      } else w.force = w.force || s.d;
+    }));
+    const s = JSON.parse(await c.eval("JSON.stringify({ lights: f4real.lights, travel: f4real.travel.map((x) => +x.toFixed(3)), state: f4real.state, st: $('status').textContent, fs: $('f4-status').textContent })"));
+    frames.push({ shot: windows.page.shot, chat: windows.chat.shot, x: +mouse.x.toFixed(2), y: +mouse.y.toFixed(2), down: mouse.down, shape: mouse.shape, typing: mouse.typing, lights: s.lights, travel: s.travel, on: s.state });
     n++;
-    if (n % 300 === 0) console.log(`${t().toFixed(1)} s, ${shots} pictures, ${Math.round((Date.now() - wallStart) / 1000)} s of work | ${s.st} | ${s.fs}`);
+    if (n % 600 === 0) console.log(`${PART + 1}: ` + `${t().toFixed(1)} s, ${shots} pictures, ${Math.round((Date.now() - wallStart) / 1000)} s of work | ${s.st} | ${s.fs}`);
   }
-  const point = async (target) => {  // a selector, a selector with a place in it, or a place
+  const at = () => (mouse.x >= CHAT.x - 100 ? windows.chat : windows.page);  // the window of the mouse
+  const point = async (target) => {  // a selector (in the chat: 'chat: ...'), a selector with a place in it, or a place
     if (Array.isArray(target) && typeof target[0] === 'number') return target;
-    const [sel, fx = .5, fy = .5] = [].concat(target);
-    const b = await c.eval(`(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect())`);
-    return [b.x + b.width * fx, b.y + b.height * fy];
+    const [what, fx = .5, fy = .5] = [].concat(target), w = what.startsWith('chat: ') ? windows.chat : windows.page, sel = what.replace('chat: ', '');
+    const b = await w.c.eval(`(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect())`);
+    return [w.x + b.x + b.width * fx, b.y + b.height * fy];
   };
   const jerk = (k) => k * k * k * (k * (6 * k - 15) + 10);
-  const send = (type) => c.send('Input.dispatchMouseEvent', { type, x: mouse.x, y: mouse.y, button: type === 'mouseMoved' && !mouse.down ? 'none' : 'left', buttons: mouse.down ? 1 : 0, clickCount: 1 });
+  const send = (type) => at().c.send('Input.dispatchMouseEvent', { type, x: mouse.x - at().x, y: mouse.y, button: type === 'mouseMoved' && !mouse.down ? 'none' : 'left', buttons: mouse.down ? 1 : 0, clickCount: 1 });
   const a = {
-    t, c, eval: c.eval, point,
+    t, c, eval: c.eval, chat: chat.eval, point, windows,
+    async carry(from, to) { await windows[to].c.eval(`film.clip = ${JSON.stringify(await windows[from].c.eval('film.clip'))}`); },
     async wait(s) { for (let k = Math.round(s * FPS); k > 0; k--) await frame(); },
-    async until(e, s = 20) { const end = t() + s; while (!(await c.eval(e))) { if (t() > end) throw new Error('waited too long in the film: ' + e); await frame(); } },
+    async until(e, s = 20, w = 'page') { const end = t() + s; while (!(await windows[w].c.eval(e))) { if (t() > end) throw new Error('waited too long in the film: ' + e); await frame(); } },
     async move(target, s, bow = .05) {
       const [x1, y1] = await point(target); mouse.typing = false; const { x: x0, y: y0 } = mouse, dx = x1 - x0, dy = y1 - y0;
       s ??= Math.min(1.3, .35 + Math.hypot(dx, dy) / 1500);
       const count = Math.max(1, Math.round(s * FPS));
       for (let k = 1; k <= count; k++) { const p = jerk(k / count), b = Math.sin(Math.PI * p) * bow; mouse.x = x0 + dx * p - dy * b; mouse.y = y0 + dy * p + dx * b; await send('mouseMoved'); await frame(); }
     },
-    async down(sound = 'click') { mouse.down = true; sounds.push([t(), sound]); await send('mousePressed'); force = true; await frame(); },
-    async up(sound = 'unclick') { sounds.push([t(), sound]); mouse.down = false; await send('mouseReleased'); force = true; await frame(); },
+    async down(sound = 'click') { mouse.down = true; sounds.push([t(), sound]); await send('mousePressed'); at().force = true; await frame(); },
+    async up(sound = 'unclick') { sounds.push([t(), sound]); mouse.down = false; await send('mouseReleased'); at().force = true; await frame(); },
     async click(target, s) { if (target) { await a.move(target, s); await a.wait(.12); } await a.down(); await a.wait(.08); await a.up(); },
     async type(text, speed = 15) {
       mouse.typing = true; let r = 9; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
@@ -77,7 +104,12 @@ const script = require('./script.js');
         for (let k = Math.max(2, Math.round(FPS / speed * (.55 + .9 * rnd()) * (/[(",;]/.test(ch) ? 1.5 : 1))); k > 0; k--) await frame();
       }
     },
-    async key(key, code, num, text) { const k = { key, code, windowsVirtualKeyCode: num }; await c.send('Input.dispatchKeyEvent', { type: 'keyDown', ...(text ? { text } : {}), ...k }); await c.send('Input.dispatchKeyEvent', { type: 'keyUp', ...k }); },
+    async paste() {  // Ctrl+V in the window of the mouse. The film shows these keys
+      cues.push({ t: t(), name: 'keys' }); sounds.push([t(), 'type'], [t() + .13, 'type']); await a.wait(.14);
+      const k = { key: 'v', code: 'KeyV', windowsVirtualKeyCode: 86, modifiers: 2 };
+      for (const type of ['rawKeyDown', 'keyUp']) await at().c.send('Input.dispatchKeyEvent', { type, ...k });
+      await frame();
+    },
     // for the edit: what the camera does, the captions, and the picture of the F4
     cam(cx, cy, s, d, after = 0) { cues.push({ t: t() + after, cam: [cx, cy, s], d }); },
     say(text, d, after = 0) { cues.push({ t: t() + after, say: text, d }); },
@@ -87,7 +119,8 @@ const script = require('./script.js');
   };
   let failed;
   try { await script(a); } catch (e) { failed = e; console.log('FAILED at', t().toFixed(2), e.message); }
-  fs.writeFileSync(`${OUT}/film.json`, JSON.stringify({ fps: FPS, frames, cues, sounds }));
-  console.log(`${n} frames, ${t().toFixed(1)} s, ${shots} pictures, ${Math.round((Date.now() - wallStart) / 1000)} s of work, errors: ${c.errors.length}`);
-  await c.close(); server.close(); server.closeAllConnections(); process.exit(failed ? 1 : 0);
-})();
+  fs.writeFileSync(`${OUT}/film-${PART}.json`, JSON.stringify({ fps: FPS, frames, cues, sounds }));
+  console.log(`${PART + 1}: ${n} frames, ${t().toFixed(1)} s, ${shots} pictures, ${Math.round((Date.now() - wallStart) / 1000)} s of work, errors: ${c.errors.length + chat.errors.length}`);
+  await Promise.all([c.close(), chat.close()]); server.close(); server.closeAllConnections(); process.exit(failed ? 1 : 0);
+}
+if (PARTS) part(); else all(+(process.env.FILMS ?? 3)).then((code) => process.exit(code));

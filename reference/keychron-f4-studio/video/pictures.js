@@ -4,8 +4,8 @@
 // pictures.js - draws the parts of the edit that are not the page: the frame of the window, the pointers, the captions and
 // the title (art/). It also makes screen.png: the page on the monitor behind the F4. The font is Segoe UI, of Windows.
 const { serve, chrome } = require('./chrome.js'), fs = require('fs'), path = require('path');
-const SRC = path.join(__dirname, '../../../src');
-const LOGO = /<svg class="logo"[\s\S]*?<\/svg>/.exec(fs.readFileSync(`${SRC}/index.html`, 'utf8'))[0];
+const SRC = path.join(__dirname, '../../../src'), { CHAT } = require('./script.js');
+const PAGE = fs.readFileSync(`${SRC}/index.html`, 'utf8'), LOGO = /<svg class="logo"[\s\S]*?<\/svg>/.exec(PAGE)[0], LINE = /<\/h1>\s*<p>(.+?)<\/p>/.exec(PAGE)[1];  // the logo and the line in the header
 const says = [...fs.readFileSync(path.join(__dirname, 'script.js'), 'utf8').matchAll(/a\.say\('((?:[^'\\]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'"));
 const bold = (t) => t.replace(/(Run on F4|VIBE|in C)/, '<b>$1</b>');
 (async () => {
@@ -21,10 +21,12 @@ const bold = (t) => t.replace(/(Run on F4|VIBE|in C)/, '<b>$1</b>');
     await c.eval(`document.documentElement.innerHTML = ${JSON.stringify(`<head><style>*{box-sizing:border-box;margin:0}body{font-family:"Segoe UI";color:#fff;width:${w}px;height:${h}px;overflow:hidden;-webkit-font-smoothing:antialiased}</style></head><body>${html}</body>`)}`);
     await c.sleep(120); const { data } = await c.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`art/${name}.png`, Buffer.from(data, 'base64'));
   };
-  await shot('bar', `<div style="height:44px;background:linear-gradient(#3b4145,#33393d);display:flex;align-items:center;border-bottom:1px solid #1c1f21;position:relative">
+  const bar = (name, width, title) => shot(name, `<div style="height:44px;background:linear-gradient(#3b4145,#33393d);display:flex;align-items:center;border-bottom:1px solid #1c1f21;position:relative">
     <div style="display:flex;gap:9px;margin-left:18px">${['#6b7378', '#6b7378', '#6b7378'].map((x) => `<i style="width:11px;height:11px;border-radius:50%;background:${x}"></i>`).join('')}</div>
-    <div style="position:absolute;left:50%;top:8px;transform:translateX(-50%);width:460px;height:28px;border-radius:14px;background:#23272a;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:#dfddd8">
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#9aa1a5" stroke-width="1.4"><rect x="2" y="5.2" width="8" height="5.6" rx="1.2"/><path d="M3.8 5V3.6a2.2 2.2 0 0 1 4.4 0V5"/></svg>f4stud.io</div></div>`, 1536, 44, 2.5);
+    <div style="position:absolute;left:50%;top:8px;transform:translateX(-50%);width:${Math.round(width * .3)}px;height:28px;border-radius:14px;background:#23272a;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:#dfddd8">
+    ${title}</div></div>`, width, 44, 2.5);
+  await bar('bar', 1536, '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#9aa1a5" stroke-width="1.4"><rect x="2" y="5.2" width="8" height="5.6" rx="1.2"/><path d="M3.8 5V3.6a2.2 2.2 0 0 1 4.4 0V5"/></svg>f4stud.io');
+  await bar('bar-chat', CHAT.width, 'AI chat');
   const svg = (b) => `<svg width="48" height="48" viewBox="-8 -8 32 32" style="filter:drop-shadow(0 1px 1.2px #0008)">${b}</svg>`;
   await shot('arrow', svg('<path d="M0 0v15.6l3.7-3.5 2.5 5.8 2.7-1.2-2.5-5.6h5.1z" fill="#fff" stroke="#111" stroke-width="1.1" stroke-linejoin="round"/>'), 48, 48, 10);
   const hand = (s, f) => `<g fill="${f}" stroke="${s}" stroke-linejoin="round" stroke-linecap="round">`;
@@ -33,9 +35,11 @@ const bold = (t) => t.replace(/(Run on F4|VIBE|in C)/, '<b>$1</b>');
   await shot('beam', svg('<g transform="scale(.84)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.6-7.4C-1.2-7.4 0-7 0-5.8V5.8C0 7-1.2 7.4-2.6 7.4M2.6-7.4C1.2-7.4 0-7 0-5.8M0 5.8C0 7 1.2 7.4 2.6 7.4" stroke="#111" stroke-width="2.6"/><path d="M-2.6-7.4C-1.2-7.4 0-7 0-5.8V5.8C0 7-1.2 7.4-2.6 7.4M2.6-7.4C1.2-7.4 0-7 0-5.8M0 5.8C0 7 1.2 7.4 2.6 7.4" stroke="#fff" stroke-width="1.15"/></g>'), 48, 48, 10);
   for (const [k, text] of says.entries()) await shot('say' + k, `<div style="height:84px;display:flex;align-items:center;justify-content:center;font-size:35px;letter-spacing:.002em;color:#e9e7e2;text-shadow:0 1px 3px #000a,0 0 18px #0008">${bold(text).replace(/<b>/g, '<b style="font-weight:600;color:#fff;margin:0 .02em;white-space:pre">')}</div>`.replace('align-items:center;justify-content:center;', 'align-items:center;justify-content:center;white-space:pre;'), 1500, 84, 1);
   await shot('chip', '<div style="display:inline-flex;align-items:center;gap:10px;height:38px;padding:0 16px 1px 14px;border-radius:19px;background:#0f1112b8;font-size:19px;font-weight:600;color:#f3f1ed"><i style="width:10px;height:10px;border-radius:50%;background:#43d17a;box-shadow:0 0 8px #43d17a"></i>Your F4</div>', 150, 40, 1);
+  const cap = (text, width) => `<span style="display:flex;align-items:center;justify-content:center;width:${width}px;height:46px;border-radius:9px;background:#3a4146;box-shadow:inset 0 1px 0 #ffffff2e,0 3px 0 #15181a;padding-bottom:2px">${text}</span>`;
+  await shot('keys', `<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:20px;width:190px;height:78px;border-radius:17px;background:#16191bdd;box-shadow:0 8px 18px #0005;font-size:23px;font-weight:600;color:#f3f1ed">${cap('Ctrl', 74)}<span style="color:#aab0b3">+</span>${cap('V', 48)}</div>`, 230, 118, 1);
   const shade = 'text-shadow:0 2px 5px #0007,0 0 34px #0009';
   await shot('title1', `<div style="display:flex;align-items:center;gap:22px;padding:14px 20px 44px;font-size:92px;letter-spacing:-.015em;line-height:1;${shade}">${LOGO.replace('<svg ', '<svg width="100" height="100" style="filter:drop-shadow(0 6px 14px #0009)" ')}<span><b style="font-weight:700">F4</b> Studio</span></div>`, 640, 160, 1);
-  await shot('title2', `<div style="padding:6px 22px;font-size:31px;line-height:1.36;color:#f1ece4;${shade}">Code, simulate and run programs<br>on the Keychron F4</div>`, 640, 110, 1);
+  await shot('title2', `<div style="padding:6px 22px;width:500px;text-wrap:balance;font-size:31px;line-height:1.36;color:#f1ece4;${shade}">${LINE}</div>`, 640, 110, 1);
   await shot('title3', `<div style="padding:8px 22px;font-size:40px;font-weight:600;letter-spacing:.005em;${shade}">f4stud.io</div>`, 640, 76, 1);
   fs.writeFileSync('art/says.json', JSON.stringify(says)); await c.close(); process.exit(0);
 })();

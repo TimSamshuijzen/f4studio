@@ -71,32 +71,33 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 
 ## The video
 
-`src/video/f4studio.mp4` shows F4 Studio in one long take of 77 seconds. The scripts in `video/` make it:
+`src/video/f4studio.mp4` shows F4 Studio in one long take of 92 seconds. The scripts in `video/` make it:
 
 ```bash
 node video/make.js
 ```
 
-This takes about an hour and a half, most of it for filming and for drawing the F4. It needs Node 22, Chrome with WebGPU, FFmpeg, and Python with `numpy`, `scipy` and `pillow`. The captions use the font Segoe UI, so make the video on Windows.
+This takes a little more than an hour, most of it for drawing the F4. Three programs film at the same time, each a part of the film; for another number, set `FILMS`. It needs Node 22, Chrome with WebGPU, FFmpeg, and Python with `numpy`, `scipy` and `pillow`. The captions use the font Segoe UI, so make the video on Windows.
 
 - `node video/make.js quick` makes a rough version with 2 frames a second, to try a change.
 - `node video/make.js film edit` does only these steps. The steps are `pictures`, `wood`, `f4`, `film`, `edit`, `sound`, `video` and `check`.
 - `node video/make.js site` puts the video in `src/video/`.
 
-Everything else goes to the folder `f4studio-video` in the temporary folder of the computer. Filming needs about 4 GB there.
+Everything else goes to the folder `f4studio-video` in the temporary folder of the computer. Filming needs about 5 GB there.
 
 What you see in the video:
 
 - **The page is the real one**, with its compiler and simulator, in a Chrome without a window. The clock of the page moves one frame at a time, so the video is smooth on a slow computer too. The compiler seems to need about half a second: that time is set in `inpage.js`.
 - **The connected F4 is made up.** It answers the page as the program loader does, checks the program that arrives, and runs the WebAssembly version of it. The keys go down at the moments in `script.js`. Nothing goes to a real F4.
 - **The picture of the F4 is a 3D rendering.** Its lights follow the program. The table comes from the photo in `src/img/`.
-- **The answer of the AI** is `page-tests/answers/lights.md`.
+- **The AI chat is made up** (`chat.html`), and looks like no real product. No AI answers while the film is made. What the chat types is `page-tests/answers/lights.md`, which an AI wrote before with the prompt of VIBE. The prompt that is pasted is the one that the page copies.
 
 | File | What it does |
 |---|---|
 | `make.js` | Does all steps. |
 | `script.js` | The sequence: what the mouse does, the camera, the captions, and the keys of the F4. |
-| `film.js`, `inpage.js` | Film the page, and move its clock. |
+| `film.js`, `inpage.js` | Film the page and the chat, and move their clocks. |
+| `chat.html` | The AI chat, in a window to the right of F4 Studio. |
 | `render.js`, `f4/`, `wood.py` | Draw the F4 on the table with a path tracer. |
 | `pictures.js` | Draws the captions, the pointers, the title and the frame of the window. |
 | `compose.py`, `look.py` | The edit: put the camera, the captions and the F4 over the filmed page. |

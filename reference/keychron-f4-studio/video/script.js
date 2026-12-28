@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tim Samshuijzen
 //
-// script.js - the sequence of the film. Times are in seconds, places in the pixels of the page (1536 by 864).
+// script.js - the sequence of the film. Times are in seconds, places in the pixels of the page (1536 by 864). The window of the
+// AI chat (chat.html) stands to the right of it.
 const fs = require('fs'), path = require('path');
 const ANSWER = fs.readFileSync(path.join(__dirname, '../page-tests/answers/lights.md'), 'utf8').replace(/\r\n/g, '\n');
 const KEY = (n) => `.key:nth-child(${n + 1}) .ruler`;
+const CHAT = { x: 1736, width: 1120 };
 module.exports = async (a) => {
   const WIDE = [768, 432, 1.0];
   // ---- 1. The title, and back to the whole page ----
@@ -82,15 +84,40 @@ module.exports = async (a) => {
   await a.click('#vibe-ideas button:nth-child(4)', .9); await a.wait(.9);
   a.cam(768, 445, 1.24, 3);
   await a.click('#vibe-copy', 1.0);
-  a.say('Paste it in an AI chat, and copy the answer.', 3.4, .3);
-  await a.wait(1.9);
-  await a.eval(`film.answer = ${JSON.stringify(ANSWER)}`);
-  a.say('Paste the answer. Your program runs.', 4.4, 2.1);
-  await a.move('#vibe-paste', 1.2); await a.wait(.65); await a.click();
+  await a.wait(.45); await a.carry('page', 'chat');
+  // ---- 7. To the AI chat, and back with its answer ----
+  const { page, chat } = a.windows, middle = CHAT.x + CHAT.width / 2;
+  chat.asleep = chat.away = false;
+  a.cue('to chat');
+  a.cam(middle, 411, 1.08, 1.8); a.cam(middle, 402, 1.5, 1.7, 1.9);  // first the whole window
+  a.say('Paste the prompt in an AI chat.', 4.0, .9);
+  await a.move(['chat: #ask', .8, .62], 1.9); await a.wait(.25); await a.click();
+  page.away = true;
+  await a.wait(.65); await a.paste(); await a.wait(1.35);
+  await a.click('chat: #send', .7);
+  a.say('The AI writes the program.', 6.2, .5);
+  a.cam(middle, 330, 1.55, 1.6, .2);
+  await a.move([middle + 470, 560], .9);
+  await a.until("chat.state === 'typing'", 5, 'chat');
+  a.cam(middle, 455, 1.42, 2.1, .35);
+  const typing = a.t();
+  await a.until("chat.state === 'done'", 20, 'chat');
+  for (let s = typing; s < a.t(); s += .07) a.sound('ai', s - a.t());
+  a.cam(middle - 60, 520, 1.62, 1.7, -.2);
+  a.say('Copy its answer.', 2.5, .1);
+  await a.wait(.35); await a.click('chat: #copy', 1.15);
+  await a.wait(.75); await a.carry('chat', 'page');
+  page.away = false;
+  a.cue('to page');
+  a.cam(768, 440, 1.1, 1.9); a.cam(768, 445, 1.22, 1.5, .9);
+  a.say('Paste the answer. Your program runs.', 4.6, 1.1);
+  await a.move('#vibe-paste', 1.9);
+  chat.asleep = chat.away = true;
+  await a.wait(.4); await a.click();
   a.cam(768, 432, 1.02, 2.6, .1);
   await a.until("$('status').textContent === 'Running'");
   await a.wait(.5);
-  // ---- 7. On the F4 again, and to the end ----
+  // ---- 8. On the F4 again, and to the end ----
   a.cam(560, 520, 1.3, 2.4, .2);
   await a.move('#f4-run', 1.5); await a.wait(.2); await a.click();
   a.cue('f4 in');
@@ -110,3 +137,4 @@ module.exports = async (a) => {
   await a.wait(2.2);
   a.cue('end');
 };
+Object.assign(module.exports, { ANSWER, CHAT });
