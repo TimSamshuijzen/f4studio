@@ -66,8 +66,8 @@ function pickRows({ at, lean, spin = 0 }) {
 // size: the whole picture; part: [x, y, w, h]; cam: where it looks from and to, and where the keyboard is (board); cams: a list of these, when the
 // camera moves while it takes this picture
 // dark: the F4 has no power (see DARK in trace.wgsl); pick: a list of places of the toothpick while the camera takes this picture;
-// again: more samples for the pixels in which something moves, and for the part `open`; light: how bright the room is
-async function render({ name, size, part = [0, 0, ...size], travel = [0, 0, 0, 0], samples, cam, bounces = 7, sky = 1, clampKey = 60, clampAll = 40, seed = 1, rows = 90, limit = 1e9, dark = false, light = 1, keyboard = true, plug = null, pick = null, cams = [cam], again = 0, open = [0, 0, 0, 0] }) {
+// plugStill: only the toothpick moves; again: more samples for the pixels in which something moves, and for the part `open`; light: how bright the room is
+async function render({ name, size, part = [0, 0, ...size], travel = [0, 0, 0, 0], samples, cam, bounces = 7, sky = 1, clampKey = 60, clampAll = 40, seed = 1, rows = 90, limit = 1e9, dark = false, light = 1, keyboard = true, plug = null, plugStill = false, pick = null, cams = [cam], again = 0, open = [0, 0, 0, 0] }) {
   const [px, py, pw, ph] = part, bytes = pw * ph * 60;
   const acc = g.createBuffer({ size: bytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   const group = g.createBindGroup({ layout: g.pipe.getBindGroupLayout(0), entries: [{ buffer: g.uni }, ...g.fixed.map((buffer) => ({ buffer })), { buffer: acc }, ...g.views].map((r, binding) => ({ binding, resource: r })) });
@@ -80,7 +80,7 @@ async function render({ name, size, part = [0, 0, ...size], travel = [0, 0, 0, 0
     const moment = done < samples ? done / samples : (done - samples) / again, now = cams[Math.floor(moment * cams.length)];
     f.set(lookAt(now, size), 8); f[56] = now.board ?? 0;
     if (places) f.set(places[Math.floor(moment * places.length)], 36);
-    n.set([tree.cable, pick ? tree.pick : 0, (dark ? 1 : 0) | (done >= samples ? 2 : 0), keyboard ? tree.keyboard : 0], 48);
+    n.set([tree.cable, pick ? tree.pick : 0, (dark ? 1 : 0) | (done >= samples ? 2 : 0) | (plugStill ? 4 : 0), keyboard ? tree.keyboard : 0], 48);
     for (let y = 0; y < ph; y += rows) {
       n[6] = done; n.set([y, Math.min(ph, y + rows), tree.cap, 0], 28); g.queue.writeBuffer(g.uni, 0, data);
       const e = g.createCommandEncoder(), p = e.beginComputePass(); p.setPipeline(g.pipe); p.setBindGroup(0, group); p.dispatchWorkgroups(Math.ceil(pw / 8), Math.ceil(Math.min(rows, ph - y) / 8)); p.end(); g.queue.submit([e.finish()]);

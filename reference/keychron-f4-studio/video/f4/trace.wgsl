@@ -16,6 +16,7 @@ struct U {
 const DARK = 1u;                       // the F4 has no power: no light below the keys. In the place of those pictures come:
                                        // the light of what moves; how much of the pixel that is (the keyboard: 2), the number of samples, the distance; the colour; the normal
 const AGAIN = 2u;                      // only pixels in which something moves, and the part `open`
+const PLUG_STILL = 4u;                 // the plug does not move, only the toothpick
 struct Node { lo: vec3f, a: u32, hi: vec3f, n: u32 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> nodes: array<Node>;
@@ -270,7 +271,7 @@ fn key_light(k: i32, r: vec2f, s: f32) -> Spot {
         let c2 = thr * f.rgb * quad_light(k, r) / pl * power(pl, f.w);
         if (max(c2.x, max(c2.y, c2.z)) > 1e-6 && !blocked(p + ng * side * 0.004, l, dist - 0.02)) { sum[0] += c2; }
       } }
-    if (bounce == 0u && (u.more.z & DARK) != 0u) { moves = h.key > 3; sum[2] = vec3f(select(select(0.0, 1.0, moves), 2.0, h.key == 6), 1.0, h.t); sum[3] = m.base; sum[4] = m.n; }
+    if (bounce == 0u && (u.more.z & DARK) != 0u) { moves = h.key > 3 && (h.key != 4 || (u.more.z & PLUG_STILL) == 0u); sum[2] = vec3f(select(select(0.0, 1.0, moves), 2.0, h.key == 6), 1.0, h.t); sum[3] = m.base; sum[4] = m.n; }
     // the light below one of the keys
     if ((u.more.z & DARK) == 0u) { var ws = vec4f(); var total = 0.0; for (var k = 0; k < 4; k++) { let c = key_place(k) - p; ws[k] = 1.0 / (60.0 + dot(c, c)); if (h.key == k) { ws[k] *= 4.0; } total += ws[k]; }
       ws = ws / total * 0.88 + 0.03; let c = rand2(); var k = 0; var x = c.x; for (; k < 3; k++) { if (x < ws[k]) { break; } x -= ws[k]; }

@@ -95,7 +95,7 @@ BX, BY, BW, BH = MOVES['body']; TOP = (BX+BW/2, BY+BH/2)   # the F4 in the view 
 def place(name, view, cam):
     at = lambda x, y: (W/2+(x-cam[0])*cam[2], H/2+(y-cam[1])*cam[2])
     if name == 'full': return [W/2, H/2, W, H, W/2, H/2, 0., 1., 1.]
-    if name == 'hole': return [W/2, H/2, W, H, BX+.525*BW+150, BY+.763*BH-30, np.log(.84), 1., 1.]
+    if name == 'hole': return [W/2, H/2, W, H, BX+.525*BW+150, BY+.763*BH-90, np.log(.84), 1., 1.]
     if name == 'pip': return [1452, 286, 860, 484, 760, 550, np.log(1400/860), 0., 1.]
     if name == 'corner': return [1514, 252, 740, 416, 760, 550, np.log(1400/740), 0., 1.]   # smaller, beside the list of the browser
     if name == 'button': return [*at(105, 727), 103, 58, 760, 550, np.log(1400/103), 0., 1.]

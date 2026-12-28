@@ -41,9 +41,9 @@ def mean(x, light, colour, normal, group, r, near, bend, bright):  # of the pixe
 def calm(x, limit):  # a pixel that is very different from the ones around it
     m = np.stack([median_filter(x[:, :, c], 3) for c in range(3)], -1); bad = np.abs((x-m).sum(-1)) > limit*(np.abs(m).sum(-1)+.03)
     return np.where(bad[..., None], m, x)
-def difference(name):
+def difference(name, low='low', before=None):  # low: the same without what moves here; before: how different that already is from the picture at rest
     a, (x, y, w, h), open_part = dark(name); cut = np.s_[y-Y:y-Y+h, x-X:x-X+w]
-    rest = np.load('layers/top-clean.npy', mmap_mode='r')[y:y+h, x:x+w, 0]; low = S.low[cut]; part = a[:, :, 2, 0]; many = part > 0
+    rest = np.load('layers/top-clean.npy', mmap_mode='r')[y:y+h, x:x+w, 0]; low = lows(low)[cut]; part = a[:, :, 2, 0]; many = part > 0
     if open_part: i, j, k, l = open_part; many[j-y:j-y+l, i-x:i-x+k] = True
     # where something moves, or moved away: the picture itself. It has enough samples
     paint = np.maximum(a[:, :, 3], .03)
@@ -51,19 +51,22 @@ def difference(name):
     # and next to it: only the shadow, which is soft
     paint = np.maximum(low[:, :, 3], .03); shadow = a[:, :, 0]-low[:, :, 0]
     shadow = smooth(calm(shadow/paint, 2.), low[:, :, 3]*.3, low[:, :, 4], np.where(many, -1, 0).astype(np.float32), 7, .035, 6., 0.)*paint
-    out = np.zeros((H, W, 3), np.float32); out[cut] = np.where(many[..., None], d, shadow)
+    out = np.zeros((H, W, 3), np.float32) if before is None else before.copy(); out[cut] = np.where(many[..., None], d, out[cut]+shadow)
     return out
-class S: pass
-def setup(): S.low = dark('low')[0]
+@functools.lru_cache(3)
+def lows(name): return dark(name)[0]
+@functools.lru_cache(2)
+def still(name): return difference(name)
 def frame(n):
-    name, (first, count) = next((k, v) for k, v in M['spans'].items() if v[0] <= n < v[0]+v[1])
-    d = difference(f'move_{n:04d}'); last = lambda span: 'move_%04d' % (sum(M['spans'][span])-1)
-    if name == 'toothpick': d += difference(last('unplug'))
-    if name == 'plug': d += difference(last('toothpick'))
-    np.save(f'layers/move_{n:04d}.npy', d.astype(np.float16)); return n
+    name, (first, count) = next((k, v) for k, v in M['spans'].items() if v[0] <= n < v[0]+v[1]); file = f'move_{n:04d}'
+    if name == 'toothpick': d = difference(file, 'low_out', still('move_%04d' % (sum(M['spans']['unplug'])-1)))
+    elif name == 'plug': d = difference(file, 'low_in', still('move_held'))
+    else: d = difference(file)
+    np.save(f'layers/{file}.npy', d.astype(np.float16)); return n
 
 # ---- The camera goes around the F4: turn_0000.npy and more, with all five pictures. Each one has few samples, but the pictures before
 # and after it, and the two at rest, saw the same places. So first take the light of each place from all of these. ----
+class S: pass
 NEXT, ANGLE = 4, 2.   # how many pictures before and after it; and how much the camera can turn (degrees), before the light of a place looks different
 class Seen:
     def __init__(self, name):
@@ -114,12 +117,12 @@ def old(name, *sources):  # is it not there, or older than what it is made of?
 if __name__ == '__main__':
     if old('idle-clean', 'idle.f32'): np.save('layers/idle-clean.npy', clean(look.layers('idle')[0]))
     if old('top-clean', 'top.f32', 'low.f32'):
-        top = clean(look.layers('top')[0]); low = dark('low')[0]; paint = np.maximum(low[:, :, 3], .03); part = top[Y:Y+H, X:X+W]
+        top = clean(look.layers('top')[0]); low = lows('low'); paint = np.maximum(low[:, :, 3], .03); part = top[Y:Y+H, X:X+W]
         for k in range(1, 5): part[:, :, k] = smooth(part[:, :, k]/paint, low[:, :, 3], low[:, :, 4], np.zeros((H, W), np.float32), 3, .1, 30., 14.)*paint  # the lights below the keys
         np.save('layers/top-clean.npy', top)
-    jobs = int(os.environ.get('JOBS', 5)); todo = [n for n in range(sum(M['spans']['away'])) if old(f'move_{n:04d}', f'move_{n:04d}.f32', 'low.f32', 'top-clean.npy')]
+    jobs = int(os.environ.get('JOBS', 5)); todo = [n for n in range(sum(M['spans']['away'])) if old(f'move_{n:04d}', f'move_{n:04d}.f32', 'low.f32', 'low_out.f32', 'low_in.f32', 'move_held.f32', 'top-clean.npy')]
     if todo:
-        with Pool(jobs, setup) as p: print(len(list(p.imap(frame, todo, chunksize=2))), 'frames of the plug and the toothpick')
+        with Pool(jobs) as p: print(len(list(p.imap(frame, todo, chunksize=2))), 'frames of the plug and the toothpick')
     S.threads = ThreadPool(jobs); todo = [n for n in range(M['turn']['count']) if old(f'turn_{n:04d}', *(x+y for x in near(n) for y in ('.f32', '_see.f32')))]
     for n in todo: turn(n)
     if todo: print(len(todo), 'frames of the camera')

@@ -22,11 +22,15 @@ for (const depth of [35, 20, 10, 30])
   }
 
 // From above. `top`: at rest. `low`: the same, with as few samples as the moves. They have the same random numbers, so what is
-// different between `low` and a move is only what moves, and its shadow.
+// different between `low` and a move is only what moves, and its shadow. The toothpick comes when the plug is out (`low_out`), and the
+// plug goes in when the toothpick is in the hole (`low_in`, and `move_held` with more samples).
 const FPS = quick ? 6 : 60, PART = [330, 0, 1590, 1080], ABOVE = { ...LIGHT, cam: CAMERA, light: 1.15, keyboard: false, seed: 9 }, REST = { x: 0, y: 0, z: 0, turn: 0 };
 const few = quick ? 8 : 32, FEW = { ...ABOVE, dark: true, samples: few, rows: 120 }, CABLE = around([[-9, 12, -24], [12, 12, -24], [30, 4, -75], [-9, 12, -75]], 30, [330, 0, 1100, 1080]);
-const OPEN = around([[-6.5, 10.6, -22.5], [6.5, 10.6, -22.5], [6.5, 7, -62], [-3, 7, -62]], 4, CABLE, false);  // where the plug and the cable are at rest: the table comes into sight there
+const OPEN = around([[-6.5, 10.6, -22.5], [6.5, 10.6, -22.5], [11, 7, -72], [-3, 7, -72]], 4, CABLE, false);  // where the plug and the cable are at rest: the table comes into sight there
 jobs.push({ ...ABOVE, name: 'top', plug: REST, samples: quick ? 12 : 1800, rows: 60 }, { ...FEW, name: 'low', plug: REST, part: PART });
+const out = place.unplug(seconds.unplug), held = place.toothpick(seconds.toothpick);
+jobs.push({ ...FEW, name: 'low_out', plug: out, part: PART }, { ...FEW, name: 'low_in', plug: REST, pick: [held], part: PART });
+jobs.push({ ...FEW, name: 'move_held', plug: REST, plugStill: true, pick: [held], part: around(ends(held), 40, PART), again: quick ? 16 : 600 });
 const spans = {};
 let first = 0;
 for (const [name, long] of Object.entries(seconds)) {
@@ -34,11 +38,11 @@ for (const [name, long] of Object.entries(seconds)) {
   spans[name] = [first, count];
   for (let k = 0; k < count; k++) {
     const t = (k + 1) / FPS, still = k === count - 1 && name !== 'away', job = { ...FEW, name: `move_${String(first + k).padStart(4, '0')}`, again: quick ? 16 : still ? 600 : 120 };
-    if (name === 'plug' || name === 'unplug') jobs.push({ ...job, part: CABLE, open: OPEN, plug: place[name](t) });
+    if (name === 'plug' || name === 'unplug') jobs.push({ ...job, part: CABLE, open: OPEN, plug: place[name](t), pick: name === 'plug' ? [held] : null });
     else {  // the toothpick moves while the camera takes the picture: half of the time
       const pick = Array.from({ length: 32 }, (_, n) => place[name](still ? t : t + (n / 31 - .5) / FPS / 2));
       const seen = pick.flatMap(ends).filter((q) => q[1] >= 0);
-      jobs.push({ ...job, part: around(seen, 40, PART), plug: REST, pick });
+      jobs.push({ ...job, part: around(seen, 40, PART), plug: name === 'toothpick' ? out : REST, plugStill: true, pick });
     }
   }
   first += count;

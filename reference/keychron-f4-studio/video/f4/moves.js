@@ -5,8 +5,8 @@
 // goes in again, and the toothpick leaves. Millimetres and seconds; see scene.js for the directions.
 'use strict';
 const SIZE = [1920, 1080];
-const CAMERA = { at: [11.5, 8, -1.5], az: -5, el: 78, dist: 430, width: 177, lens: 1.5, focus: [0, 13, 4] };
-const HOLE = [-.4, 10.6, 9.63];  // the toothpick goes through the left side of the hole, because it leans to the right between the keys
+const CAMERA = { at: [11.5, 8, -1.5], az: -5, el: 60, dist: 430, width: 177, lens: 1.5, focus: [0, 13, 4] };
+const HOLE = [-.48, 10.6, 9.63];  // the toothpick stands almost straight up. It goes through the middle between the two keys: the room there is only 1 mm
 
 // A smooth line through [time, value], without waves (PCHIP).
 function line(points) {
@@ -24,12 +24,12 @@ function line(points) {
 
 // The plug. out: how far it is out of the F4; down: from the hole in the F4 (0) to the table (1)
 const plugAt = (out, down) => ({ x: 1.2 * down, y: -4.15 * down, z: -out, turn: 8 * down });
-const unplug = { out: line([[0, 0], [.08, .25], [.2, 3.2], [.38, 9.4], [.58, 13.1], [.74, 14.1], [.9, 14]]), down: line([[.24, 0], [.42, .3], [.6, .93], [.68, 1], [.9, 1]]) };
-const plug = { out: line([[0, 14], [.12, 14.2], [.36, 10.9], [.52, 7.1], [.66, 4.6], [.78, 1.6], [.84, 0], [1, 0]]), down: line([[0, 1], [.1, .97], [.3, .3], [.44, .02], [.5, 0]]) };
+const unplug = { out: line([[0, 0], [.08, .3], [.2, 3.8], [.38, 11.5], [.58, 16.4], [.74, 17.8], [.9, 17.7]]), down: line([[.24, 0], [.42, .3], [.6, .93], [.68, 1], [.9, 1]]) };
+const plug = { out: line([[0, 17.7], [.12, 17.9], [.36, 13.4], [.52, 8.4], [.66, 5], [.78, 1.6], [.84, 0], [1, 0]]), down: line([[0, 1], [.1, .97], [.3, .3], [.44, .02], [.5, 0]]) };
 
 // The toothpick. far: from outside the picture (1) to above the hole (0); slide: how far it must still go into the hole
 const toothpickAt = (far, slide, spin) => {
-  const lean = [.07 + .75 * far, 1, .8 - .3 * far], long = Math.hypot(...lean), deep = 3.9;
+  const lean = [.08 + .72 * far, 1, .2 * far], long = Math.hypot(...lean), deep = 3.9;
   return { at: HOLE.map((x, j) => x - lean[j] * deep + lean[j] / long * slide + [122, 16, 30][j] * far), lean, spin };
 };
 const toothpick = {
