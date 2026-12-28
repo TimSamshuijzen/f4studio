@@ -11,8 +11,7 @@ go back. F4 Studio is not made by Keychron.
 
 The app is in [src](src/), and every push to `main` puts that folder online. How the app was built and tested is in
 [its own notes](reference/keychron-f4-studio/README.md). The rest of this file is about the
-keypad: opening it to find out which chip it uses, making a backup of its firmware, and preparing new firmware. All of
-that was done on 27 December 2026.
+keypad: opening it to find out which chip it uses, making a backup of its firmware, and preparing new firmware.
 
 ## The chip
 
@@ -124,13 +123,13 @@ Start the bootloader as described above, then run this in the backup folder:
 & $dfu -d 2E3C:DF11 -a 0 -s 0x08000000:leave -D f4-he-8k-full-flash-256KB.bin
 ```
 
-This was tested on 27 December 2026. The backup was written without errors, and the flash was read back and was
-identical to the file. The keypad then started in normal mode, and all four keys and lights worked. The keypad still had
-its original firmware at that moment.
+This was tested on a keypad that still had its original firmware. The backup was written without errors, and the flash
+was read back and was identical to the file. The keypad then started in normal mode, and all four keys and lights
+worked.
 
-Later that day, the backup also replaced other firmware: the page of Keychron F4 Studio put it back in place of the
-Studio firmware, and read it back without differences. The keypad started by itself with the original firmware. A copy
-that the page then made was identical to the backup.
+The backup has also replaced other firmware: the page of F4 Studio put it back in place of the Studio firmware, and read
+it back without differences. The keypad started by itself with the original firmware. A copy that the page then made was
+identical to the backup.
 
 - Use this file only for this keypad.
 - Do not write the option bytes back.
@@ -183,8 +182,7 @@ of chips.
 
 ## A QMK build
 
-The F4 is not in Keychron's version of QMK, so a version for it was made. It was put on the keypad on 27 December 2026.
-The files are in
+The F4 is not in Keychron's version of QMK, so a version for it was made. The files are in
 [reference/keychron-f4-he-8k-qmk](reference/keychron-f4-he-8k-qmk/).
 
 | File                         | Contents                                                         |
@@ -223,7 +221,7 @@ What was checked on the keypad:
 - All four keys and lights work.
 
 These checks were done with the first version, in which the keys sent keypad 1 to 4. The version with the keys above was
-flashed later that day. It was also read back and was identical, and all four new keys work.
+also read back and was identical, and all four new keys work.
 
 Differences from the original:
 
