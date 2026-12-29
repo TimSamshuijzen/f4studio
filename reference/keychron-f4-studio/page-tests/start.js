@@ -38,10 +38,10 @@ test(75, {}, async (c) => {
   ok(
     'the order',
     (await c.eval('EXAMPLES.map(x=>x.name).join()')) ===
-      'My program,AI coding keys,Prompts,Scroll and volume,Mouse,Rapid trigger, for games,Memory game,ASCII art,Keep PC awake',
+      'My program,Prompts,Scroll and volume,Mouse,Rapid trigger, for games,Memory game,ASCII art,Keep PC awake',
     0,
   );
-  await c.click('.card:nth-child(6)');
+  await c.click('.card:nth-child(5)');
   await c.running();
   await isEmpty('a chosen example is not stored');
   await again();
@@ -64,7 +64,7 @@ test(75, {}, async (c) => {
   await c.click('.card:nth-child(2)');
   await c.running();
   await c.sleep(50);
-  ok('an example after own code', (await c.text('output')) === 'Loaded: AI coding keys.' && !(await c.eval("document.querySelector('#output button')")), await c.text('output'));
+  ok('an example after own code', (await c.text('output')) === 'Loaded: Prompts.' && !(await c.eval("document.querySelector('#output button')")), await c.text('output'));
 
   // the idea in VIBE
   await c.click('#vibe-open');

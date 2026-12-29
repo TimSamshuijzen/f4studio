@@ -15,6 +15,17 @@ const blocks = [...page.matchAll(/<script type="text\/plain"(?: id="([^"]+)")?( 
 const block = (id) => blocks.find((one) => one.id === id).text;
 const examples = blocks.filter((one) => one.kind === 'data-example').map(({ text }) => ({ name: /^\/\/ (.*)/.exec(text)[1], text }));
 
+// A program for the tests: each key of the F4 is one normal key.
+const FOUR_KEYS = `#include "f4.h"
+
+void loop(void) {
+  f4_key(BACK_LEFT, KEY_ESC);
+  f4_key(BACK_RIGHT, SHIFT + KEY_TAB);
+  f4_key(FRONT_LEFT, WIN + KEY_H);
+  f4_key(FRONT_RIGHT, KEY_ENTER);
+}
+`;
+
 function loadLLVM() {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'f4studio-'));
   fs.copyFileSync(`${SITE}/compiler/llvm.js`, `${folder}/llvm.js`);  // away from a package.json that could change its type
@@ -52,4 +63,4 @@ function finish() {
   process.exitCode = failures ? 1 : 0;
 }
 
-module.exports = { SITE, block, examples, loadLLVM, startWorker, startCompiler, check, finish };
+module.exports = { SITE, block, examples, FOUR_KEYS, loadLLVM, startWorker, startCompiler, check, finish };

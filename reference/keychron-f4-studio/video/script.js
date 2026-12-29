@@ -56,8 +56,8 @@ module.exports = async (a) => {
   a.cam(768, 432, 1.05, 2.4);  // the examples and the simulator together
   a.say('Or start from an example.', 4.2, .8);
   await a.move(['#examples button:nth-child(2)', .5, .6], 1.5); await a.wait(.25);
-  for (const k of [3, 4, 5, 6]) { await a.move([`#examples button:nth-child(${k})`, .5, .55 + .06 * (k % 2)], .27, 0); await a.wait(.03); }
-  await a.click(['#examples button:nth-child(7)', .5, .55], .4);
+  for (const k of [3, 4, 5]) { await a.move([`#examples button:nth-child(${k})`, .5, .55 + .06 * (k % 2)], .27, 0); await a.wait(.03); }
+  await a.click(['#examples button:nth-child(6)', .5, .55], .4);
   await a.until("$('status').textContent === 'Running'");
   await a.wait(1.7);
   // ---- 5. The real F4 still has Keychron's firmware ----

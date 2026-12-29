@@ -28,7 +28,7 @@ test(70, { setup: HID }, async (c) => {
     'other firmware': "f4Other={productName:'x'};showNoF4()",
     'unplugged again': 'f4Other=null;showNoF4()',
     'f4.h': 'showFile(true)',
-    'another example': "load(EXAMPLES[5].code, 'x');cards[5].blur()",
+    'another example': "load(EXAMPLES[4].code, 'x');cards[4].blur()",
     'own code': "code='x';paint();print('Line 1: wrong','error')",
     'many keys sent':
       "for(let i=0;i<30;i++){const li=document.createElement('li');li.textContent='Ctrl+Shift+Alt+Page down '+i;$('sent').append(li)}",

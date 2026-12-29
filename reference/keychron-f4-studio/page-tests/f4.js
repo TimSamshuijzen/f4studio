@@ -10,6 +10,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs');
 const { ok, sleep, test } = require('./browser.js');
+const { FOUR_KEYS } = require('../page.js');
 
 const part = process.argv[2];
 const CACHE = '~/.cache/f4studio'; // on Windows, this is in WSL
@@ -105,7 +106,7 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
       c = page;
       const shown = () => c.eval("['f4-run','f4-keep','f4-stop'].filter(x=>!$(x).disabled).map(x=>$(x).textContent).join()");
       await c.running();
-      await c.eval("load(EXAMPLES.find((e) => e.name === 'AI coding keys').code, 'x')");
+      await c.eval(`load(${JSON.stringify(FOUR_KEYS)}, 'x')`);
       await c.running();
       const status = (s, ms) => c.until(`$('f4-status').textContent === ${JSON.stringify(s)}`, ms);
       const output = (s) =>
@@ -137,15 +138,12 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         await c.eval(
           'window.sent = 0; { const post = compiler.postMessage.bind(compiler); compiler.postMessage = (m) => { if (m.forF4) sent++; post(m); }; }',
         );
-        const example = async (name) => {
-          await c.eval(`load(EXAMPLES.find((e) => e.name === '${name}').code, 'x')`);
-          await c.until("$('status').textContent !== 'Compiling…'");
-        };
         for (const [button, wait] of [
           ['f4-run', 'Runs on the F4'],
           ['f4-keep', 'Kept on the F4'],
         ]) {
-          await example('AI coding keys');
+          await c.eval(`load(${JSON.stringify(FOUR_KEYS)}, 'x')`);
+          await c.until("$('status').textContent !== 'Compiling…'");
           await c.sleep(400);
           await c.eval('seen.length = 0; sent = 0');
           await go(button);
@@ -209,7 +207,7 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         );
         await c.click('#firmware-choice [data-close]');
         const before = await c.eval('code');
-        ok('the program in the editor is the same', before === (await c.eval("EXAMPLES.find((e) => e.name === 'AI coding keys').code")), before);
+        ok('the program in the editor is the same', before === (await c.eval('EXAMPLES[1].code')), before);
       } else if (part === 'run') {
         ok('at the start', (await c.text('f4-status')) === 'Not connected' && (await shown()) === 'Run on F4,Keep on F4', [
           await c.text('f4-status'),

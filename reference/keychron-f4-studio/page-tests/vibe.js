@@ -20,12 +20,12 @@ test(80, {}, async (c) => {
   await c.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] });
   await c.running();
   // the gallery
-  ok('nine cards, the first is lit', (await c.eval('cards.length')) === 9 && (await lit()) === '0', await lit());
-  ok('each card has its own look', (await c.eval('EXAMPLES.every(x => LOOKS[x.name])')) && (await c.eval('Object.keys(LOOKS).length')) === 9, 0);
+  ok('eight cards, the first is lit', (await c.eval('cards.length')) === 8 && (await lit()) === '0', await lit());
+  ok('each card has its own look', (await c.eval('EXAMPLES.every(x => LOOKS[x.name])')) && (await c.eval('Object.keys(LOOKS).length')) === 8, 0);
   ok('each icon exists', await c.eval('[...Object.values(LOOKS).flat().map(x=>x[0]), ...IDEAS.map(x=>x[1])].every(n => !n || ICONS[n])'), 0);
-  await c.click('.card:nth-child(4)');
+  await c.click('.card:nth-child(3)');
   await c.running();
-  ok('a card loads and runs', (await lit()) === '3' && /Loaded: Scroll and volume/.test(await c.text('output')), await c.text('output'));
+  ok('a card loads and runs', (await lit()) === '2' && /Loaded: Scroll and volume/.test(await c.text('output')), await c.text('output'));
   ok('and has no focus after a click', await c.eval('document.activeElement === document.body'), 0);
   // My program: all code that is not one of the other examples
   const change = async () => {
@@ -38,33 +38,33 @@ test(80, {}, async (c) => {
   };
   const shows = (number, text) => c.eval(`$('source').value === ${text} && code === ${text}`).then(async (same) => same && (await lit()) === String(number - 1));
   await change();
-  ok('a changed example is My program', await shows(1, "' ' + EXAMPLES[3].code"), await lit());
+  ok('a changed example is My program', await shows(1, "' ' + EXAMPLES[2].code"), await lit());
   await c.eval("document.execCommand('undo')");
-  ok('undo makes it the example again', await shows(4, 'EXAMPLES[3].code'), await lit());
+  ok('undo makes it the example again', await shows(3, 'EXAMPLES[2].code'), await lit());
   await c.eval("$('source').blur()");
   await card(1);
   ok('and My program is still the start program', await shows(1, 'EXAMPLES[0].code'), await lit());
   await change();
+  await card(4);
+  ok('another example after own code', await shows(4, 'EXAMPLES[3].code'), await lit());
   await card(5);
-  ok('another example after own code', await shows(5, 'EXAMPLES[4].code'), await lit());
-  await card(6);
   await card(1);
   ok('My program gives the own code back', (await shows(1, "' ' + EXAMPLES[0].code")) && (await c.text('output')).startsWith('Loaded: My program.'), await code());
   await card(1);
   ok('also when it is in the editor already', await shows(1, "' ' + EXAMPLES[0].code"), await code());
-  await card(4);
+  await card(3);
   await change();
   await c.eval("document.execCommand('undo')");
   await card(1);
   ok('an example that was changed and put back does not replace it', await shows(1, "' ' + EXAMPLES[0].code"), await code());
-  await card(4);
+  await card(3);
   await change();
   await c.click('#tab-api');
   ok('it stays My program behind f4.h', (await lit()) === '0', await lit());
   await card(2);
   ok('an example is never changed itself', await shows(2, 'EXAMPLES[1].code'), await lit());
   await card(1);
-  ok('a changed example replaces it', await shows(1, "' ' + EXAMPLES[3].code"), await code());
+  ok('a changed example replaces it', await shows(1, "' ' + EXAMPLES[2].code"), await code());
   await c.eval('cards[5].focus()');
   await c.enter();
   ok('a card works with the keyboard', (await lit()) === '5', await lit());

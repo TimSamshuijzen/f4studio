@@ -6,13 +6,20 @@
 //   node simulator.js
 'use strict';
 const { ok, test } = require('./browser.js');
+const { FOUR_KEYS } = require('../page.js');
 
 test(95, {}, async (c) => {
+  // The page says Running when it sends the program to its worker. On a busy computer, the worker starts later: when it
+  // answers, the program runs, and a short press is not lost.
+  const started = async () => {
+    await c.running();
+    await c.eval("new Promise((done) => { simulator.addEventListener('message', ({ data }) => data.pong && done()); simulator.postMessage({ ping: true }); })");
+  };
   console.log(`       running after ${await c.running()} ms`);
   await c.sleep(200);
   await c.shot('start.png');
-  await c.eval("load(EXAMPLES[1].code, 'AI')");
-  await c.until("$('status').textContent === 'Running'");
+  await c.eval(`load(${JSON.stringify(FOUR_KEYS)}, 'x')`);
+  await started();
   await c.sleep(200);
   const k = await c.eval(
     "[...document.querySelectorAll('.ruler')].map(r=>{const b=r.getBoundingClientRect(), k=r.parentNode.getBoundingClientRect();return {x:k.x+k.width/2,y:b.y,h:b.height}})",
@@ -48,9 +55,10 @@ test(95, {}, async (c) => {
   ok('Q and A', (await c.sent()).slice(0, 2).join() === 'Win+H,Esc', await c.sent());
   // examples
 
-  await c.eval("document.querySelectorAll('#examples button')[2].click()");
+  await c.eval("document.querySelectorAll('#examples button')[1].click()");
   const ms = await c.until("$('status').textContent === 'Running'");
   console.log(`       the example runs after ${ms} ms`);
+  await started();
   await c.sleep(100);
   await c.eval("$('clear').click()");
   await c.mouse('mousePressed', ...at(0, 3.5));
@@ -59,8 +67,8 @@ test(95, {}, async (c) => {
   await c.sleep(150);
   ok('typed', (await c.text('typed')) === 'Explain this code in simple words. \n', await c.text('typed'));
   await c.shot('prompts.png');
-  await c.eval("$('clear').click(); load(EXAMPLES[4].code,'Mouse')");
-  await c.until("$('status').textContent === 'Running'");
+  await c.eval("$('clear').click(); load(EXAMPLES[3].code,'Mouse')");
+  await started();
   await c.sleep(100);
   await c.mouse('mousePressed', ...at(3, 3));
   await c.sleep(500);
@@ -68,8 +76,8 @@ test(95, {}, async (c) => {
   await c.sleep(150);
   ok('mouse moves right', /^Mouse → \d+$/.test((await c.sent())[0]) && (await c.eval('pointer.x')) > 100, await c.sent());
   await c.shot('mouse.png');
-  await c.eval("load(EXAMPLES[3].code,'Scroll')");
-  await c.until("$('status').textContent === 'Running'");
+  await c.eval("load(EXAMPLES[2].code,'Scroll')");
+  await started();
   await c.sleep(100);
   await c.mouse('mousePressed', ...at(1, 3));
   await c.sleep(500);
@@ -85,8 +93,8 @@ test(95, {}, async (c) => {
     await c.sent(),
   );
   // the ASCII art: the whole cat appears, with straight lines, and the buttons and keys stay in their place
-  await c.eval("$('clear').click(); load(EXAMPLES[7].code, 'ASCII art')");
-  await c.until("$('status').textContent === 'Running'");
+  await c.eval("$('clear').click(); load(EXAMPLES[6].code, 'ASCII art')");
+  await started();
   await c.sleep(200);
   const light = () => c.eval("keys[2].key.style.getPropertyValue('--c')");
   const places = () => c.eval("['#run', '#stop', '#clear', '#boards', '.key:nth-child(3) .cap'].map((x) => { const b = document.querySelector(x).getBoundingClientRect(); return [b.x, b.y]; }).join()");
@@ -103,8 +111,8 @@ test(95, {}, async (c) => {
   ok('the column scrolls, and nothing moved', (await c.eval("(({ scrollHeight, clientHeight }) => scrollHeight > clientHeight)(document.querySelector('.try'))")) && before === (await places()), [before, await places()]);
   await c.shot('cat.png');
   // keep PC awake: off at the start. The front left key turns it on: the mouse goes a little to the right, and back
-  await c.eval("$('clear').click(); load(EXAMPLES[8].code, 'Keep PC awake')");
-  await c.until("$('status').textContent === 'Running'");
+  await c.eval("$('clear').click(); load(EXAMPLES[7].code, 'Keep PC awake')");
+  await started();
   await c.sleep(300);
   ok('off: red, and the mouse stands still', (await light()) === '#ff0000' && (await c.text('sent')) === '', [await light(), await c.sent()]);
   const press = async () => {
@@ -112,14 +120,14 @@ test(95, {}, async (c) => {
     await c.sleep(150);
     await c.mouse('mouseReleased', ...at(2, 3));
   };
-  // where the mouse is on the screen of the page, in each picture that the browser shows
+  // where the mouse is on the screen of the page, in each picture that the browser shows. It can miss the farthest pixels
   await c.eval(`window.seen = []; (function look() { if (!$('pointer').hasAttribute('hidden')) seen.push($('pointer').getBoundingClientRect().x); if (seen.length < 100) requestAnimationFrame(look); })()`);
   await press();
   await c.sleep(100);
   await c.shot('awake.png');
   await c.until("$('sent').textContent === 'Mouse there and back' && seen.length === 100");
   const seen = await c.eval('seen'), start = seen.at(-1);
-  ok('on: you see the mouse move 50 pixels, and back', Math.round(Math.max(...seen) - start) === 50 && new Set(seen).size > 10 && Math.min(...seen) === start, seen);
+  ok('on: you see the mouse move 50 pixels, and back', Math.max(...seen) - start > 45 && Math.max(...seen) - start < 51 && new Set(seen).size > 10 && Math.min(...seen) === start, seen);
   ok('then green, and nothing is typed', (await light()) === '#00ff00' && (await c.text('typed')) === '', await light());
   await press();
   ok('off again: red', (await light()) === '#ff0000', await light());
@@ -152,7 +160,7 @@ test(95, {}, async (c) => {
   ok('go to the error and fix it', (await c.eval('code')).includes('f4_type("Hi!");'), await c.eval('code'));
   await c.eval("$('clear').click()");
   await c.click('#run');
-  await c.until("$('status').textContent === 'Running'");
+  await started();
   await c.sleep(100);
   await c.mouse('mousePressed', ...at(2, 2));
   await c.sleep(150);
@@ -173,7 +181,7 @@ test(95, {}, async (c) => {
   const wrong = await load('#include "f4.h"\nvoid loop(void) { x }\n');
   ok('no numbers for a program with a mistake', wrong === 'Flash–,RAM–', wrong);
   // an example in the place of own code
-  await c.eval('load(EXAMPLES[2].code, EXAMPLES[2].name)');
+  await c.eval('load(EXAMPLES[1].code, EXAMPLES[1].name)');
   await c.until("$('status').textContent === 'Running'");
   ok('an example after own code', (await c.text('output')) === 'Loaded: Prompts.', await c.text('output'));
   // programs that go wrong
@@ -189,7 +197,7 @@ test(95, {}, async (c) => {
   await c.until("$('status').textContent === 'Stopped'", 6000);
   ok('a division by zero', (await c.text('output')).endsWith('The program stopped: divide by zero.'), await c.text('output'));
   await c.eval(`load('#include "f4.h"\\nvoid loop(void) { f4_print("line %u", f4_ms()); }', 'x')`);
-  await c.until("$('status').textContent === 'Running'");
+  await started();
   await c.sleep(1500);
   ok('many lines', (await c.eval("$('output').childElementCount")) === 300, await c.eval("$('output').childElementCount"));
   await c.eval(`load('#include "f4.h"\\n', 'x')`);
@@ -208,10 +216,10 @@ test(95, {}, async (c) => {
   await c.eval(
     `load('#include "f4.h"\\nvoid setup(void) { f4_print("kept %d", f4_load(3)); f4_save(3, f4_load(3) + 5); }\\nvoid loop(void) { }', 'x')`,
   );
-  await c.until("$('status').textContent === 'Running'");
+  await started();
   await c.sleep(100);
   await c.eval('run()');
-  await c.until("$('status').textContent === 'Running'");
+  await started();
   await c.sleep(100);
   ok('numbers stay', (await c.text('output')) === 'kept 5', await c.text('output'));
   const readOnly = () => c.eval("getComputedStyle(document.querySelector('.read-only')).visibility === 'visible'");

@@ -12,7 +12,7 @@
 'use strict';
 const { spawn } = require('child_process');
 const fs = require('fs');
-const { block, examples, startCompiler, check, finish } = require('./page.js');
+const { block, examples, FOUR_KEYS, startCompiler, check, finish } = require('./page.js');
 
 const [STATUS, BEGIN, DATA, START, STOP, FORGET, TEXT] = [1, 2, 3, 4, 5, 6, 7];
 const words = (...values) => [...new Uint8Array(new Uint32Array(values).buffer)];
@@ -225,7 +225,7 @@ const MISTAKES = [  // name, program, state, bits that CFSR must have, address
     check('status', answer.slice(0, 7), [0xF4, STATUS, 1, 0, 0, 0, 0]);
     check('normal keys', await emulator.send('K'), ['normal keys 01']);
     check('a message for VIA', (await emulator.send('H', [0x30, ...Array(31).fill(7)])), [`via 30${'07'.repeat(31)}`]);
-    for (const { name, text } of [...examples, { name: 'Calculations', text: MATHS }]) {
+    for (const { name, text } of [...examples, { name: 'Four keys', text: FOUR_KEYS }, { name: 'Calculations', text: MATHS }]) {
       const made = await make(text);
       const began = await emulator.start(made, { id: 100 });
       const other = new Simulator((await compile(text)).made, emulator.now);
