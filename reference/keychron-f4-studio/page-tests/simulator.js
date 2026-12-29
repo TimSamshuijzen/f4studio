@@ -102,18 +102,27 @@ test(95, {}, async (c) => {
   ok('one line on the screen for each line of the cat', await c.eval("Math.round($('typed').getBoundingClientRect().height / parseFloat(getComputedStyle($('typed')).lineHeight)) === $('typed').textContent.trimEnd().split('\\n').length"), 0);
   ok('the column scrolls, and nothing moved', (await c.eval("(({ scrollHeight, clientHeight }) => scrollHeight > clientHeight)(document.querySelector('.try'))")) && before === (await places()), [before, await places()]);
   await c.shot('cat.png');
-  // keep PC awake: the mouse goes a little to the right, and back
+  // keep PC awake: off at the start. The front left key turns it on: the mouse goes a little to the right, and back
   await c.eval("$('clear').click(); load(EXAMPLES[8].code, 'Keep PC awake')");
   await c.until("$('status').textContent === 'Running'");
-  const pointer = await c.eval('pointer.x');
-  await c.until("$('sent').textContent === 'Mouse there and back'");
-  ok('the mouse is back at its place', (await c.eval('pointer.x')) === pointer && (await c.text('typed')) === '', [pointer, await c.eval('pointer.x')]);
-  await c.until("keys[2].key.style.getPropertyValue('--c') === '#00ff00'");
+  await c.sleep(300);
+  ok('off: red, and the mouse stands still', (await light()) === '#ff0000' && (await c.text('sent')) === '', [await light(), await c.sent()]);
+  const press = async () => {
+    await c.mouse('mousePressed', ...at(2, 3));
+    await c.sleep(150);
+    await c.mouse('mouseReleased', ...at(2, 3));
+  };
+  // where the mouse is on the screen of the page, in each picture that the browser shows
+  await c.eval(`window.seen = []; (function look() { if (!$('pointer').hasAttribute('hidden')) seen.push($('pointer').getBoundingClientRect().x); if (seen.length < 100) requestAnimationFrame(look); })()`);
+  await press();
+  await c.sleep(100);
   await c.shot('awake.png');
-  await c.mouse('mousePressed', ...at(2, 3));
-  await c.sleep(150);
-  await c.mouse('mouseReleased', ...at(2, 3));
-  ok('red when it is off', (await light()) === '#ff0000', await light());
+  await c.until("$('sent').textContent === 'Mouse there and back' && seen.length === 100");
+  const seen = await c.eval('seen'), start = seen.at(-1);
+  ok('on: you see the mouse move 50 pixels, and back', Math.round(Math.max(...seen) - start) === 50 && new Set(seen).size > 10 && Math.min(...seen) === start, seen);
+  ok('then green, and nothing is typed', (await light()) === '#00ff00' && (await c.text('typed')) === '', await light());
+  await press();
+  ok('off again: red', (await light()) === '#ff0000', await light());
   // typing code, with errors
   await c.eval(
     "$('source').focus(); $('source').setSelectionRange(0, code.length); document.execCommand('insertText', false, '#include \"f4.h\"\\n\\nvoid loop(void) {')",

@@ -1542,7 +1542,7 @@ void loop(void) {
 </script>
 <script type="text/plain" data-example>
 // AI coding keys
-// Four keys for working with a coding agent, such as Claude Code. A key lights up while it is down.
+// Four keys for working with a coding agent. A key lights up while it is down.
 
 #include "f4.h"
 
@@ -1780,15 +1780,15 @@ void loop(void) {
 <script type="text/plain" data-example>
 // Keep PC awake
 // The PC does not go to sleep, its screen stays on, and it does not lock itself.
-// For this, the F4 moves the mouse a tiny step to the right and back, every 50 seconds.
-// The front left key turns it off and on. Green: on. Red: off.
+// For this, the F4 moves the mouse a little to the right and back, every 15 seconds.
+// The front left key turns it on and off. Green: on. Red: off.
 
 #include "f4.h"
 
-#define EVERY 50000  // ms. Windows can turn the screen off after one minute, so this must be less
+#define EVERY 15000  // ms. Windows can turn the screen off after one minute, so this must be less
 
 void loop(void) {
-  static bool on = true;
+  static bool on;
   static uint32_t since;  // when you turned it on or off
 
   if (f4_pushed(FRONT_LEFT, 1.7)) {
@@ -1797,12 +1797,11 @@ void loop(void) {
   }
 
   uint32_t time = (f4_ms() - since) % EVERY;
-  if (on && time == 100) f4_mouse(2, 0);
-  if (on && time == 200) f4_mouse(-2, 0);
+  bool moving = on && time < 1000;
+  if (moving && time % 10 == 0) f4_mouse(time < 500 ? 1 : -1, 0);  // 50 steps to the right, and 50 back
 
-  if (!on) f4_light(FRONT_LEFT, RED, 0.2);
-  else if (time < 300) f4_light(FRONT_LEFT, WHITE, 1);  // the mouse moves
-  else f4_light(FRONT_LEFT, GREEN, 0.6 + 0.4 * cosf(time / 2500.0 * M_PI));  // a slow pulse
+  if (moving) f4_light(FRONT_LEFT, WHITE, 1);
+  else f4_light(FRONT_LEFT, on ? GREEN : RED, 0.5 + 0.5 * cosf(time / 1250.0 * M_PI));  // a slow pulse
 }
 </script>
 <!-- The compiler: one WebAssembly program with Clang and the linker, in a worker. -->
@@ -2251,7 +2250,7 @@ const LOOKS = {  // for each key, in the order of KEYS: its icon, and the colour
   'Rapid trigger, for games': [['w', '#1fd655'], ['s', '#ff3b30'], ['a', '#ff3b30'], ['d', '#1fd655']],
   'Memory game': [['', '#ff3b30'], ['', '#ffb800'], ['', '#3b78ff'], ['', '#1fd655']],
   'ASCII art': [[''], [''], ['cat', '#ff3b30'], ['']],
-  'Keep PC awake': [[''], [''], ['cup', '#1fd655'], ['']],
+  'Keep PC awake': [[''], [''], ['cup', '#ff3b30'], ['']],
 };
 const icon = (name) => `<svg viewBox="-6 -6 12 12" aria-hidden="true">${ICONS[name] ?? ''}</svg>`;
 

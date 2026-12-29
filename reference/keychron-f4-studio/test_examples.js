@@ -80,18 +80,26 @@ class F4 {
   f4.run(1000, [0, 0, 0, 0]);
   check('and then it types nothing more', f4.sent.length, 2 * picture.length);
   f4 = new F4(programs['Keep PC awake']);
-  const NONE = [0, 0, 0, 0], ROUND = ['mouse 0 2 0 0', 'mouse 0 -2 0 0'];
-  f4.run(250, NONE);
-  check('the mouse goes right and back at once, with a white light', [f4.sent, f4.lights[2][0]], [ROUND, 0xFFFFFF]);
-  f4.run(49000, NONE);
-  check('then green, and nothing is sent', [f4.sent.length, f4.lights[2][0]], [2, 0x00FF00]);
-  f4.run(1000, NONE);
-  check('again after 50 seconds', f4.sent, [...ROUND, ...ROUND]);
+  const NONE = [0, 0, 0, 0], ROUND = [...Array(50).fill('mouse 0 1 0 0'), ...Array(50).fill('mouse 0 -1 0 0')];
+  const levels = [];
+  for (let ms = 0; ms < 120 * 1000; ms++) {
+    f4.run(1, NONE);
+    levels.push(f4.lights[2][1]);
+  }
+  check('off at the start: it sends nothing', f4.sent, []);
+  check('with a red light', f4.lights[2][0], 0xFF0000);
+  check('that pulses, without jumps', [Math.min(...levels), Math.max(...levels), levels.some((level, ms) => ms && Math.abs(level - levels[ms - 1]) > 2)], [0, 255, false]);
+  check('on: the mouse goes right at once, with a white light', [f4.press(2, 3.5).every((one) => one === ROUND[0]), f4.lights[2][0]], [true, 0xFFFFFF]);
+  f4.run(800, NONE);
+  check('and back, and then the light is green', [f4.sent, f4.lights[2][0]], [ROUND, 0x00FF00]);
+  f4.run(13500, NONE);
+  check('then nothing is sent', f4.sent.length, 100);
+  f4.run(1500, NONE);
+  check('until 15 seconds later', f4.sent, [...ROUND, ...ROUND]);
   f4.run(3600 * 1000, NONE);
-  check('72 times an hour, and only the mouse', [f4.sent.length, [...new Set(f4.sent)]], [2 * (2 + 72), ROUND]);
-  check('off: nothing, with a red light', [f4.press(2, 3.5), f4.lights[2][0]], [[], 0xFF0000]);
+  check('240 times an hour, and only the mouse', [f4.sent.length, [...new Set(f4.sent)]], [100 * (2 + 240), [ROUND[0], ROUND[50]]]);
+  check('off again: nothing, with a red light', [f4.press(2, 3.5), f4.lights[2][0]], [[], 0xFF0000]);
   f4.run(120 * 1000, NONE);
   check('and it stays off', f4.sent, []);
-  check('on again: at once', f4.press(2, 3.5), ROUND);
   finish();
 })();
