@@ -102,6 +102,18 @@ test(95, {}, async (c) => {
   ok('one line on the screen for each line of the cat', await c.eval("Math.round($('typed').getBoundingClientRect().height / parseFloat(getComputedStyle($('typed')).lineHeight)) === $('typed').textContent.trimEnd().split('\\n').length"), 0);
   ok('the column scrolls, and nothing moved', (await c.eval("(({ scrollHeight, clientHeight }) => scrollHeight > clientHeight)(document.querySelector('.try'))")) && before === (await places()), [before, await places()]);
   await c.shot('cat.png');
+  // keep PC awake: the mouse goes a little to the right, and back
+  await c.eval("$('clear').click(); load(EXAMPLES[8].code, 'Keep PC awake')");
+  await c.until("$('status').textContent === 'Running'");
+  const pointer = await c.eval('pointer.x');
+  await c.until("$('sent').textContent === 'Mouse there and back'");
+  ok('the mouse is back at its place', (await c.eval('pointer.x')) === pointer && (await c.text('typed')) === '', [pointer, await c.eval('pointer.x')]);
+  await c.until("keys[2].key.style.getPropertyValue('--c') === '#00ff00'");
+  await c.shot('awake.png');
+  await c.mouse('mousePressed', ...at(2, 3));
+  await c.sleep(150);
+  await c.mouse('mouseReleased', ...at(2, 3));
+  ok('red when it is off', (await light()) === '#ff0000', await light());
   // typing code, with errors
   await c.eval(
     "$('source').focus(); $('source').setSelectionRange(0, code.length); document.execCommand('insertText', false, '#include \"f4.h\"\\n\\nvoid loop(void) {')",
