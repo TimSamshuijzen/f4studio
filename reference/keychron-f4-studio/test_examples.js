@@ -58,6 +58,11 @@ class F4 {
   check('Win+H', f4.press(2, 3.5), ['8 11', '0']);
   check('Enter', f4.press(3, 3.5), ['0 40', '0']);
   check('nothing at 1.6 mm', f4.press(3, 1.6), []);
+  f4 = new F4(programs['Copy and paste']);
+  check('Ctrl+Z, X, C and V', [0, 1, 2, 3].map((key) => f4.press(key, 3.5)), [29, 27, 6, 25].map((code) => [`1 ${code}`, '0']));
+  f4.sent = [];
+  f4.run(2000, [3.5, 0, 0, 0]);
+  check('undo stays down as long as you hold it', [f4.sent, f4.lights[0]], [['1 29'], [0xFFC000, 255]]);
   f4 = new F4(programs['Scroll and volume']);
   check('volume up', f4.press(3, 3.5).slice(0, 2), ['media 233', 'media 0']);
   f4 = new F4(programs['Prompts']);

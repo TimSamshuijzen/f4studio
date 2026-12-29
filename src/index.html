@@ -1541,6 +1541,23 @@ void loop(void) {
 }
 </script>
 <script type="text/plain" data-example>
+// Copy and paste
+// Undo, cut, copy and paste. Hold undo, and the computer keeps undoing.
+
+#include "f4.h"
+
+void loop(void) {
+  f4_key(BACK_LEFT, CTRL + KEY_Z);    // undo
+  f4_key(BACK_RIGHT, CTRL + KEY_X);   // cut
+  f4_key(FRONT_LEFT, CTRL + KEY_C);   // copy
+  f4_key(FRONT_RIGHT, CTRL + KEY_V);  // paste
+
+  const int colour[F4_KEYS] = {YELLOW, RED, BLUE, GREEN};
+  for (int key = 0; key < F4_KEYS; key++)
+    f4_light(key, colour[key], f4_down(key) ? 1 : 0.2);
+}
+</script>
+<script type="text/plain" data-example>
 // Prompts
 // Each key types a sentence for a coding agent. Press on to the bottom to send it at once.
 
@@ -2213,6 +2230,8 @@ $('save').onclick = () => saveFile('main.c', code, 'text/plain');
 // ---- The gallery: a card for each example, with a small F4 that shows what its keys do ----
 
 const ICONS = {  // on a square of 12 by 12, with the middle at 0, 0
+  undo: '<path d="M-1.6-4.2-4.2-1.6-1.6 1M-4.2-1.6h5.4a2.8 2.8 0 0 1 0 5.6h-2.8"/>', cut: '<circle cx="-2.5" cy="2.8" r="1.4"/><circle cx="2.5" cy="2.8" r="1.4"/><path d="M-1.7 1.6 2.4-4.4M1.7 1.6-2.4-4.4"/>',
+  copy: '<path d="M-1.5-1.5h5.4v5.6h-5.4zM-3.9 1.6v-5.7h5.4"/>', paste: '<path d="M-1.6-3.3h-1.9v7.5h7v-7.5h-1.9M-1.6-4.4h3.2v2.2h-3.2zM-1.4.9h2.8"/>',
   up: '<path d="M0 4v-8M-3.2-.9 0-4.1l3.2 3.2"/>', down: '<path d="M0-4v8M-3.2.9 0 4.1 3.2.9"/>', left: '<path d="M4 0h-8M-.9-3.2-4.1 0l3.2 3.2"/>', right: '<path d="M-4 0h8M.9-3.2 4.1 0 .9 3.2"/>',
   find: '<circle cx="-.7" cy="-.7" r="3.1"/><path d="M1.7 1.7l2.6 2.6"/>',
   more: '<path d="M-3.6 0h7.2M0-3.6v7.2"/>', less: '<path d="M-3.6 0h7.2"/>', ask: '<path d="M-2.4-2a2.4 2.4 0 1 1 3.6 2.1C.3.6 0 1 0 1.8M0 4.1v.1"/>', check: '<path d="M-3.9.4l2.6 2.6 5.2-5.8"/>',
@@ -2224,6 +2243,7 @@ const ICONS = {  // on a square of 12 by 12, with the middle at 0, 0
 };
 const LOOKS = {  // for each key, in the order of KEYS: its icon, and the colour of its light. No colour: the light is off
   'My program': [['', '#3b78ff'], ['', '#fff'], ['', '#ff3b30'], ['', '#1fd655']],
+  'Copy and paste': [['undo', '#ffb800'], ['cut', '#ff3b30'], ['copy', '#3b78ff'], ['paste', '#1fd655']],
   'Prompts': [['ask', '#ff3b30'], ['find', '#e8c400'], ['check', '#1fd655'], ['right', '#00b7ff']],
   'Scroll and volume': [['up', '#3b78ff'], ['down', '#3b78ff'], ['less', '#a040ff'], ['more', '#a040ff']],
   'Mouse': [['up', '#fff'], ['down', '#fff'], ['left', '#fff'], ['right', '#fff']],

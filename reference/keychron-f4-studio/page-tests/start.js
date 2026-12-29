@@ -38,7 +38,7 @@ test(75, {}, async (c) => {
   ok(
     'the order',
     (await c.eval('EXAMPLES.map(x=>x.name).join()')) ===
-      'My program,Prompts,Scroll and volume,Mouse,Rapid trigger, for games,Memory game,ASCII art,Keep PC awake',
+      'My program,Copy and paste,Prompts,Scroll and volume,Mouse,Rapid trigger, for games,Memory game,ASCII art,Keep PC awake',
     0,
   );
   await c.click('.card:nth-child(5)');
@@ -64,7 +64,7 @@ test(75, {}, async (c) => {
   await c.click('.card:nth-child(2)');
   await c.running();
   await c.sleep(50);
-  ok('an example after own code', (await c.text('output')) === 'Loaded: Prompts.' && !(await c.eval("document.querySelector('#output button')")), await c.text('output'));
+  ok('an example after own code', (await c.text('output')) === 'Loaded: Copy and paste.' && !(await c.eval("document.querySelector('#output button')")), await c.text('output'));
 
   // the idea in VIBE
   await c.click('#vibe-open');

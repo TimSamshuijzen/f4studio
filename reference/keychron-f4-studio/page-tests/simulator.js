@@ -15,6 +15,7 @@ test(95, {}, async (c) => {
     await c.running();
     await c.eval("new Promise((done) => { simulator.addEventListener('message', ({ data }) => data.pong && done()); simulator.postMessage({ ping: true }); })");
   };
+  const example = (name) => c.eval(`load(EXAMPLES.find((e) => e.name === '${name}').code, '${name}')`);
   console.log(`       running after ${await c.running()} ms`);
   await c.sleep(200);
   await c.shot('start.png');
@@ -55,7 +56,7 @@ test(95, {}, async (c) => {
   ok('Q and A', (await c.sent()).slice(0, 2).join() === 'Win+H,Esc', await c.sent());
   // examples
 
-  await c.eval("document.querySelectorAll('#examples button')[1].click()");
+  await c.eval("cards.find((card) => card.textContent === 'Prompts').click()");
   const ms = await c.until("$('status').textContent === 'Running'");
   console.log(`       the example runs after ${ms} ms`);
   await started();
@@ -67,7 +68,8 @@ test(95, {}, async (c) => {
   await c.sleep(150);
   ok('typed', (await c.text('typed')) === 'Explain this code in simple words. \n', await c.text('typed'));
   await c.shot('prompts.png');
-  await c.eval("$('clear').click(); load(EXAMPLES[3].code,'Mouse')");
+  await c.eval("$('clear').click()");
+  await example('Mouse');
   await started();
   await c.sleep(100);
   await c.mouse('mousePressed', ...at(3, 3));
@@ -76,7 +78,7 @@ test(95, {}, async (c) => {
   await c.sleep(150);
   ok('mouse moves right', /^Mouse → \d+$/.test((await c.sent())[0]) && (await c.eval('pointer.x')) > 100, await c.sent());
   await c.shot('mouse.png');
-  await c.eval("load(EXAMPLES[2].code,'Scroll')");
+  await example('Scroll and volume');
   await started();
   await c.sleep(100);
   await c.mouse('mousePressed', ...at(1, 3));
@@ -93,7 +95,8 @@ test(95, {}, async (c) => {
     await c.sent(),
   );
   // the ASCII art: the whole cat appears, with straight lines, and the buttons and keys stay in their place
-  await c.eval("$('clear').click(); load(EXAMPLES[6].code, 'ASCII art')");
+  await c.eval("$('clear').click()");
+  await example('ASCII art');
   await started();
   await c.sleep(200);
   const light = () => c.eval("keys[2].key.style.getPropertyValue('--c')");
@@ -111,7 +114,8 @@ test(95, {}, async (c) => {
   ok('the column scrolls, and nothing moved', (await c.eval("(({ scrollHeight, clientHeight }) => scrollHeight > clientHeight)(document.querySelector('.try'))")) && before === (await places()), [before, await places()]);
   await c.shot('cat.png');
   // keep PC awake: off at the start. The front left key turns it on: the mouse goes a little to the right, and back
-  await c.eval("$('clear').click(); load(EXAMPLES[7].code, 'Keep PC awake')");
+  await c.eval("$('clear').click()");
+  await example('Keep PC awake');
   await started();
   await c.sleep(300);
   ok('off: red, and the mouse stands still', (await light()) === '#ff0000' && (await c.text('sent')) === '', [await light(), await c.sent()]);
@@ -181,7 +185,7 @@ test(95, {}, async (c) => {
   const wrong = await load('#include "f4.h"\nvoid loop(void) { x }\n');
   ok('no numbers for a program with a mistake', wrong === 'Flash–,RAM–', wrong);
   // an example in the place of own code
-  await c.eval('load(EXAMPLES[1].code, EXAMPLES[1].name)');
+  await example('Prompts');
   await c.until("$('status').textContent === 'Running'");
   ok('an example after own code', (await c.text('output')) === 'Loaded: Prompts.', await c.text('output'));
   // programs that go wrong
