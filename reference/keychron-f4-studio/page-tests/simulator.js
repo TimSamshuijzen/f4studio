@@ -175,7 +175,7 @@ test(95, {}, async (c) => {
   // an example in the place of own code
   await c.eval('load(EXAMPLES[2].code, EXAMPLES[2].name)');
   await c.until("$('status').textContent === 'Running'");
-  ok('an example after own code', (await c.text('output')) === 'Loaded: AI prompts.', await c.text('output'));
+  ok('an example after own code', (await c.text('output')) === 'Loaded: Prompts.', await c.text('output'));
   // programs that go wrong
   await c.eval(`load('#include "f4.h"\\nvoid loop(void) { if (f4_ms() > 200) while (true) f4_ms(); }', 'x')`);
   await c.until("$('status').textContent === 'Running'");

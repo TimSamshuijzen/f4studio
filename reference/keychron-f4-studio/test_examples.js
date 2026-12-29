@@ -60,7 +60,7 @@ class F4 {
   check('nothing at 1.6 mm', f4.press(3, 1.6), []);
   f4 = new F4(programs['Scroll and volume']);
   check('volume up', f4.press(3, 3.5).slice(0, 2), ['media 233', 'media 0']);
-  f4 = new F4(programs['AI prompts']);
+  f4 = new F4(programs['Prompts']);
   check('a sentence', f4.press(3, 2).length, 2 * 'Continue with the next step. '.length);
   const art = examples.find(({ name }) => name === 'ASCII art').text;
   const picture = /R"\(([^]*)\)"/.exec(art)[1], rows = picture.trim().split('\n');
