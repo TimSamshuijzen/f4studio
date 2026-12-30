@@ -87,8 +87,8 @@ bed = np.stack([low(bed[:, c], 2600)+.8*fftconvolve(bed[:, c], r[:, c])[:len(bed
 # ---- A small room, and the mix ----
 ir = rng.normal(0, 1, (int(SR*1.9), 2)); tt = np.arange(len(ir))/SR; ir = np.stack([low(ir[:, c], 5200) for c in (0, 1)], -1)*np.exp(-tt/.38)[:, None]; ir[:int(.012*SR)] = 0; ir /= np.sqrt((ir**2).sum(0))
 wet = lambda x: np.stack([fftconvolve(x[:, c], ir[:, c])[:len(x)] for c in (0, 1)], -1)
-mix = (near+.10*wet(near))*1.05+bed*1.3
+mix = (near+.10*wet(near))*1.4+bed*.9
 t = np.arange(len(mix))/SR; mix *= (np.minimum(1, t/.8)**.7*np.clip((END-t)/2.4, 0, 1)**1.2)[:, None]; mix = mix[:N]
 mix = np.tanh(mix*1.5)/1.5; peak = np.abs(mix).max(); mix *= min(1, .8/peak) if peak > .8 else 1
 wavfile.write(sys.argv[2], SR, (mix*32767).astype(np.int16)); r = lambda x: 20*np.log10(np.sqrt((x**2).mean())+1e-9)
-print(f'{END:.1f} s, peak {20*np.log10(np.abs(mix).max()):.1f} dB, all {r(mix):.1f} dB, bed {r(bed[:N]*1.3):.1f} dB, near {r(near[:N]):.1f} dB')
+print(f'{END:.1f} s, peak {20*np.log10(np.abs(mix).max()):.1f} dB, all {r(mix):.1f} dB, bed {r(bed[:N]*.9):.1f} dB, near {r(near[:N]*1.4):.1f} dB')
