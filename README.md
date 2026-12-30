@@ -2,7 +2,8 @@
 
 [F4 Studio](https://f4stud.io) is a web app for writing small C programs for the Keychron F4 HE 8K, a keypad with four
 magnetic keys. A program can send keys, text, mouse movements and MIDI, react to how deep each key is, and control the light
-below each key. The compiler and a simulator run in the page, so you can try a program without the keypad.
+below each key. The compiler and a simulator run in the page, so you can try a program without the keypad. The simulator plays
+MIDI on a piano.
 
 [![F4 Studio: examples at the top, the code below them, and the simulator with a pressed key on the right](reference/photos/f4-studio.png)](https://f4stud.io)
 
@@ -70,6 +71,7 @@ The licence of F4 Studio is the [GPL, version 3](LICENSE).
 
 The page also has work of others in it. The compiler is Clang from LLVM, built with Emscripten and musl: see
 [their licences](src/compiler/licences/). The Studio firmware uses QMK and ChibiOS, also with the GPL as licence:
-[its source](src/firmware/source.tar.gz).
+[its source](src/firmware/source.tar.gz). The piano of the simulator was measured on recordings of the Salamander Grand
+Piano by Alexander Holm (CC BY 3.0). The page has no recordings.
 
 F4 Studio is an independent project. It is not made by Keychron.

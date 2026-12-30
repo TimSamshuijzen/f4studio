@@ -570,7 +570,7 @@
     <dl>
       <dt>Mouse or finger</dt><dd>Presses a key 0.5 to 3.5 mm deep. The ruler beside the key shows how deep.</dd>
       <dt><kbd>Q</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd></dt><dd>Press a key all the way, when you are not typing in the code.</dd>
-      <dt>Sent to the computer</dt><dd>What a real F4 sends: keys, text, the mouse, MIDI. The simulator only shows it.</dd>
+      <dt>Sent to the computer</dt><dd>What a real F4 sends: keys, text, the mouse, MIDI. The simulator only shows it, and plays MIDI on a piano.</dd>
       <dt>Output</dt><dd>Mistakes in your code, and the lines of <code>f4_print()</code>. Click a mistake to go to its line.</dd>
     </dl>
 
@@ -2222,7 +2222,7 @@ function start({ made, saved }) {
       keys: (modifiers, at) => events.push({ modifiers, keys: [...new Uint8Array(program.memory.buffer, at, 6)].filter(Boolean) }),
       media: (media) => events.push({ media }),
       mouse: (buttons, right, down, scroll) => events.push({ buttons, right, down, scroll }),
-      midi: (...midi) => events.push({ midi }),
+      midi: (...midi) => events.push({ midi, at: last }),
       light: (key, colour, level) => { lights[key] = [colour, level]; changed = true; },
       text,
       random: () => crypto.getRandomValues(new Int32Array(1))[0],
@@ -2266,6 +2266,245 @@ onmessage = ({ data }) => {
 };
 </script>
 
+<script type="text/plain" id="piano.js">
+// A piano, for the MIDI of a program in the simulator. It has no recordings: a note is a set of up to 110 vibrations that
+// fade. It comes from the piano example of FM-1 Studio. The strength, the decay and the beating of the vibrations were
+// measured on recordings of a Yamaha C5: the Salamander Grand Piano by Alexander Holm (CC BY 3.0).
+
+// Every third note from A0, struck hard. Vibrations 1 to 12 have six characters: the level and the decay time of one string,
+// the same of a second one, how far the two are apart, and their phase and place. The others have one: the level.
+const STRIKE = [
+  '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',
+  'DWJbLjXYZV5PVFeTpGqOz0VCoKrJz7zMxHpP',
+  '7LFVHiRIWVzNeEeEZUqOuPzgwKuE08',
+  '7FNWxbM6hRnXzBzKDuzKzF09',
+  'DIeilWiJz0V0g5zVvB',
+  'KMPZM9iPe900i9pJz9',
+  'DGWXvVpGzPt3',
+  'LGQQzAo4zMJs',
+];
+const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+// Each blow also knocks on the soundboard: Hz, dB, and seconds.
+const KNOCK = [[42, -42, 1.1], [86, -42, 0.65], [102, -40, 0.6], [123, -41, 0.6], [188, -36, 0.4], [233, -37, 0.4],
+  [326, -33, 0.3], [394, -32, 0.3], [482, -33, 0.28], [593, -30, 0.28], [935, -28, 0.2], [1250, -27, 0.18]];
+const LOWEST = 21, HIGHEST = 108, NO_DAMPER = 90;  // notes. The highest strings have no damper
+const BLOCK = 128;   // samples in one process()
+const WAIT = 0.03;   // seconds between a message and its sound, so that the rhythm does not depend on how busy the page is
+
+const { PI, abs, cos, exp, floor, hypot, log, max, min, random, sin, sqrt } = Math;
+const fromDb = (db) => 10 ** (db / 20);
+const fading = (seconds) => exp(-6.9078 / (seconds * sampleRate));  // for each sample: 60 dB softer after these seconds
+
+let queue = [], late = 0;  // the messages that wait, and the time between the program and the sound
+let notes = [], pedal = false, bend = 0, vibrato = 0, volume = 1, gain = 1;
+let loudest = 0;  // of the last block
+const noteLeft = new Float64Array(BLOCK), noteRight = new Float64Array(BLOCK);
+const allLeft = new Float64Array(BLOCK), allRight = new Float64Array(BLOCK);
+
+function strike(key, velocity) {
+  if (key < LOWEST || key > HIGHEST) return;
+  for (const note of notes) if (note.key === key) damp(note, 0.12);  // the hammer is on this string again
+  if (notes.length === 24) {
+    const loudness = (note) => note.level * (note.held ? 30 : 1);
+    const softest = notes.reduce((one, other) => (loudness(other) < loudness(one) ? other : one));
+    notes = notes.filter((note) => note !== softest);
+  }
+
+  const soft = log(100 / velocity) * 1.96;  // 0 is as in STRIKE, and each step up is one much softer
+  const softer = max(soft, 0);
+  const octave = (key - 60) / 12;
+  const steep = octave < -2.1 ? 1.3 : octave > 1.8 ? 0.75 : 1 - 0.14 * octave;
+  const stiff = exp(-8.14 + 1.116 * octave) + exp(-8.52 - 0.1 * (key - LOWEST));
+  const o = octave - 0.5;  // tuners stretch the octaves
+  const cents = o > 0 ? 0.36 * o ** 3 + 0.8 * o : 0.45 * o ** 3 + 0.6 * o;
+  const base = 440 * 2 ** ((key - 69) / 12 + cents / 1200);
+  const place = 1.125 - 0.25 * (key - LOWEST) / 87;  // bass left, treble right
+  const middle = (2 - place) / place;
+
+  const parts = [];
+  const add = (hz, level, seconds, phase, side) => {
+    if (level > 4e-6) parts.push({ x: level * sin(phase), y: -level * cos(phase), turn: 2 * PI * hz / sampleRate, fade: fading(seconds), side });
+  };
+  const table = STRIKE[min(29, floor((key - LOWEST + 1) / 3))];
+  for (let k = 1, at = 0; at < table.length; k++) {
+    const hz = k * base * sqrt(1 + stiff * k * k);
+    if (hz > 9400) break;
+    const next = () => DIGITS.indexOf(table[at++]);
+    const khz = hz / 1000, bright = min(khz, 5);
+    const db = 4 - soft * (1.1 + 2.4 * steep * bright) - softer ** 2 * (0.8 + 0.7 * steep * bright);
+    const phase = 2 * PI * random();
+    if (k <= 12) {
+      const level1 = next(), time1 = next(), level2 = next(), time2 = next(), beat = next() - 31, code = next();
+      const side = fromDb((2 - floor(code / 12)) * 4) * middle, left = 1 / hypot(1, side);
+      add(hz, left * fromDb(db - 1.25 * level1), 0.08 * exp(0.1 * time1), phase, side);
+      add(hz + beat * abs(beat) * 0.006, left * fromDb(db - 1.25 * level2), 0.08 * exp(0.1 * time2), phase + (code % 12) * PI / 6, side);
+    } else {
+      const seconds = max(0.1, exp(2.13 - 0.41 * khz - 0.22 * octave + 0.015 * khz * khz + 0.5 * (random() - 0.5)));
+      const side = fromDb(8 * (random() - 0.5)) * middle, level = fromDb(db - 1.25 * next()) / hypot(1, side);
+      if (k <= 30) {
+        add(hz, level * 0.75, seconds * 0.7, phase, side);
+        add(hz + 0.15 + 0.5 * random(), level * 0.45, seconds * 1.35, phase + 1, 1 / side);
+      } else add(hz, level, seconds, phase, side);
+    }
+  }
+  KNOCK.forEach(([hz, db, seconds], i) => add(hz, fromDb(db - soft * 4.5) * (0.6 + 0.8 * random()), seconds, i % 2 * PI, i % 2 ? 0.75 : 1.3));
+
+  const rise = (0.0007 + 0.0017 * exp(-0.75 * (octave + 2))) * (1 + 0.1 * softer);  // the time of the hammer on the string
+  notes.push({ key, parts, held: true, damped: false, level: 1, age: 0, rise: 1 / (rise * sampleRate), rise1: 0, rise2: 0 });
+}
+
+function damp(note, seconds) {
+  if (note.damped) return;
+  note.damped = true;
+  for (const part of note.parts) part.fade *= fading(seconds);
+}
+
+// The dampers fall on the strings of the keys that are up. They are slow on the long strings.
+function dampers() {
+  if (pedal) return;
+  for (const note of notes) if (!note.held && note.key < NO_DAMPER) damp(note, 0.18 + 0.35 * exp((LOWEST - note.key) * 0.045));
+}
+
+function letGo(key) {
+  for (const note of notes) if (key === undefined || note.key === key) note.held = false;
+  dampers();
+}
+
+function play([status, data1, data2]) {
+  const kind = status >> 4;
+  if (kind === 0x9 && data2) strike(data1, data2);
+  else if (kind === 0x8 || kind === 0x9) letGo(data1);
+  else if (kind === 0xE) bend = ((data2 << 7 | data1) - 8192) / 8192 * 2;  // in semitones
+  else if (kind === 0xB) {
+    if (data1 === 1) vibrato = data2 / 127 / 2;
+    if (data1 === 7) volume = (data2 / 127) ** 2;
+    if (data1 === 64) { pedal = data2 >= 64; dampers(); }
+    if (data1 >= 120) letGo();
+  }
+}
+
+// Adds a note to all, and tells if you can still hear it.
+function ring(note, pitch) {
+  noteLeft.fill(0);
+  noteRight.fill(0);
+  for (const part of note.parts) {
+    const { turn, fade, side } = part, c = fade * cos(turn * pitch), s = fade * sin(turn * pitch);
+    let { x, y } = part;
+    for (let i = 0; i < BLOCK; i++) {
+      noteLeft[i] += x;
+      noteRight[i] += side * x;
+      const before = x;
+      x = c * x - s * y;
+      y = s * before + c * y;
+    }
+    part.x = x;
+    part.y = y;
+  }
+  let level = 0;
+  for (let i = 0; i < BLOCK; i++) {
+    level = max(level, abs(noteLeft[i]) + abs(noteRight[i]));
+    note.rise1 += (1 - note.rise1) * note.rise;
+    note.rise2 += (note.rise1 - note.rise2) * note.rise;
+    allLeft[i] += noteLeft[i] * note.rise2;
+    allRight[i] += noteRight[i] * note.rise2;
+  }
+  note.level = max(level, note.level * 0.95);
+  if (++note.age % 32 === 0) note.parts = note.parts.filter(({ x, y }) => hypot(x, y) > max(note.level * 4e-4, 2.5e-5));
+  return note.parts.length > 0;
+}
+
+// The room: eight echoes that feed each other.
+const echoes = [1202, 1486, 1774, 2098, 2402, 2746, 3118, 3574].map((length) => (
+  { sound: new Float32Array(length), at: 0, dull: 0, fade: exp(-6.9078 * length / (1.58 * sampleRate)) }));
+
+function room() {
+  const heard = new Float64Array(8);
+  for (let i = 0; i < BLOCK; i++) {
+    let sum = 0;
+    for (let n = 0; n < 8; n++) {
+      const echo = echoes[n];
+      echo.dull += (echo.sound[echo.at] * echo.fade - echo.dull) * 0.238;
+      sum += heard[n] = echo.dull;
+    }
+    for (let n = 0; n < 8; n++) {
+      const echo = echoes[n];
+      echo.sound[echo.at] = heard[n] - sum / 4 + 0.35 * (n % 2 ? allRight[i] : allLeft[i]);
+      echo.at = (echo.at + 1) % echo.sound.length;
+    }
+    allLeft[i] += 0.109 * (heard[0] - heard[2] + heard[4] - heard[6] + 0.5 * heard[1]);
+    allRight[i] += 0.109 * (heard[1] - heard[3] + heard[5] - heard[7] + 0.5 * heard[0]);
+  }
+}
+
+// Some notes that nobody hears. A browser makes code fast when it has run a few times: now, and not in your first chords.
+for (let i = 0; i < 400; i++) {
+  if (i % 40 === 0) strike(48, 100);
+  if (i % 40 === 20) letGo(48);
+  notes = notes.filter((note) => ring(note, 1));
+}
+notes = [];
+
+registerProcessor('piano', class extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    // { midi, at }: a message, and when the program sent it, in ms. Or 'stop': the program is gone.
+    this.port.onmessage = ({ data }) => {
+      if (data === 'stop') {
+        queue = [];
+        pedal = false;
+        bend = vibrato = 0;
+        volume = 1;
+        return letGo();
+      }
+      const time = data.at / 1000;
+      if (time + late < currentTime || (!queue.length && time + late > currentTime + 2 * WAIT)) late = currentTime + WAIT - time;
+      queue.push({ midi: data.midi, time: time + late });
+    };
+  }
+  process(inputs, [[left, right]]) {
+    while (queue.length && queue[0].time <= currentTime) play(queue.shift().midi);
+    if (!notes.length && loudest < 1e-6) return true;  // really silent, so that the computer can go to sleep
+    allLeft.fill(0);
+    allRight.fill(0);
+    const pitch = 2 ** ((bend + vibrato * sin(2 * PI * 5.5 * currentTime)) / 12);
+    notes = notes.filter((note) => ring(note, pitch));
+    room();
+    // Many notes at once are too loud: then the volume goes down, and slowly up again.
+    loudest = 0;
+    for (let i = 0; i < BLOCK; i++) loudest = max(loudest, abs(allLeft[i]), abs(allRight[i]));
+    const goal = min(0.7 * volume, 0.8 / loudest), step = (goal < gain ? goal - gain : (goal - gain) * 0.01) / BLOCK;
+    for (let i = 0; i < BLOCK; i++) {
+      gain += step;
+      left[i] = allLeft[i] * gain;
+      right[i] = allRight[i] * gain;
+    }
+    return true;
+  }
+});
+</script>
+
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -2275,7 +2514,8 @@ const element = (tag, properties = {}, ...children) => {
   made.append(...children);
   return made;
 };
-const startWorker = (id) => new Worker(URL.createObjectURL(new Blob([block(id)], { type: 'text/javascript' })));
+const scriptUrl = (id) => URL.createObjectURL(new Blob([block(id)], { type: 'text/javascript' }));
+const startWorker = (id) => new Worker(scriptUrl(id));
 
 // The only thing that stays in this browser: which copy of the firmware is a good one ('good-copy').
 const store = {
@@ -2584,6 +2824,7 @@ function run(first = '') {
   clearOutput();
   if (heading) print(heading, 'info');
   setStatus('Compiling…', 'busy');
+  if (SENDS_MIDI.test(code)) startPiano();
   compiler.postMessage({ id: ++build, text: code });
 }
 
@@ -2688,6 +2929,7 @@ function startSimulator() {
   simulator.postMessage({ target });
   unanswered = 0;
   showLights([]);
+  if (piano) toPiano('stop');
 }
 
 function startProgram(made) {
@@ -2726,8 +2968,36 @@ function showState({ travel, lights, events }) {
       setStatus('Stopped', 'bad');
       print(`The program stopped: ${event.crash}.`, 'error');
       return;
-    } else showSent(event);
+    } else {
+      showSent(event);
+      if (event.midi) toPiano(event);
+    }
   }
+}
+
+// ---- The piano: you hear the MIDI of the simulator ----
+
+const SENDS_MIDI = /\bf4_(note_on|note_off|control|bend|midi)\s*\(/;  // the code of a program that does
+let sound = null;  // the AudioContext
+let piano = null;  // a promise of what plays the notes, or of null when this browser cannot
+
+// A browser permits sound only after a click. So this starts when you run a program that sends MIDI, and not at its first note.
+function startPiano() {
+  piano ??= (async () => {
+    sound = new AudioContext({ sampleRate: 44100 });
+    await sound.audioWorklet.addModule(scriptUrl('piano.js'));
+    const node = new AudioWorkletNode(sound, 'piano', { numberOfInputs: 0, outputChannelCount: [2] });
+    node.connect(sound.destination);
+    await Promise.race([sound.resume(), new Promise((done) => setTimeout(done, 1000))]);  // without a click, resume() waits
+    return node;
+  })().catch(() => null);
+  sound?.resume();
+  return piano;
+}
+
+async function toPiano(message) {
+  const node = await (piano ?? startPiano());
+  if (node && sound.state === 'running') node.port.postMessage(message);
 }
 
 // ---- The keys ----
@@ -3365,7 +3635,7 @@ async function runOnF4(keep) {
     if (answer[2] === 2) print('The program runs, but the F4 could not keep it.', 'error');
     else if (keep) print('Kept on the F4: the program starts each time you plug in the F4. To skip it once, hold the front right key while you plug in the F4.', 'info');
     else print('Runs on the F4, until you stop it or unplug the F4.', 'info');
-    if (f4Old && /\bf4_(note_on|note_off|control|bend|midi)\s*\(/.test(code)) print('This program sends MIDI, but the firmware on your F4 is from before MIDI. To update it, click Firmware.', 'warning');
+    if (f4Old && SENDS_MIDI.test(code)) print('This program sends MIDI, but the firmware on your F4 is from before MIDI. To update it, click Firmware.', 'warning');
   } catch (error) {
     print(`F4: ${error.message}.`, 'error');
   } finally {

@@ -20,6 +20,7 @@ const TESTS = [
   'vibe_answers',
   'firmware again',
   'flood',
+  'piano',
   'look desk',
   'vibe',
   'buttons',
