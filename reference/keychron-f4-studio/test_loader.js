@@ -403,6 +403,17 @@ const MISTAKES = [  // name, program, state, bits that CFSR must have, address
     await emulator.ask(STOP);
     const rest = await notes(emulator.pass(200));
     check('too much: it still runs, and all 60 notes end', [(await emulator.state())[3], rest.filter((note) => note.startsWith('0885')).length, rest.length], [0, 60, 60]);
+
+    // The example MIDI song, a little more than once, and then the key stops it.
+    const { text } = examples.find(({ name }) => name === 'MIDI song');
+    await emulator.start(await make(text));
+    const simulator = new Simulator((await compile(text)).made, emulator.now), sent = [];
+    for (const [ms, mm] of [[1000, 0], [100, 210], ...Array(13).fill([10000, 0]), [100, 210], [1000, 0]]) {
+      sent.push(...await notes(emulator.pass(ms, [0, 0, mm, 0])));
+      simulator.pass(ms, [0, 0, mm, 0]);
+    }
+    check('MIDI song: all of it, as in the simulator', sent, simulator.lines.map((line) => line.slice(5)));
+    check('and all 549 notes', sent.filter((line) => line.startsWith('099')).length >= 549, true);
   }
 
   try {

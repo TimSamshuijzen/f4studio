@@ -150,6 +150,11 @@
   .card:hover .keycap:not(.off), .card[aria-pressed=true] .keycap:not(.off) { --l: 1; }
   .card[aria-pressed=true] { background: linear-gradient(#596368, #485055); color: #fff; box-shadow: inset 0 0 0 2px var(--yellow), 0 3px 0 #171a1c, 0 5px 7px #0004; }
   .card:focus-visible { outline-offset: -2px; }
+  @media (max-width: 1480px) {  /* all cards still fit next to each other at 1366 */
+    .gallery { gap: 6px; }
+    .card { flex: 1 0 75px; max-width: 82px; }
+    .card b { letter-spacing: -.02em; }
+  }
   @media (prefers-reduced-motion: no-preference) {
     .card:hover .keycap { animation: push .5s calc(var(--n) * .11s) ease-in-out; }
     @keyframes push { 40% { transform: scale(.88); } }
@@ -1768,6 +1773,87 @@ void loop(void) {
 }
 </script>
 <script type="text/plain" data-example>
+// MIDI song
+// The front left key plays Bach's Prelude in C, for a music program, and stops it.
+
+#include "f4.h"
+
+// Bars 1 to 32: five notes, played as 1 2 3 4 5 3 4 5, two times. 60 is the C in the middle of a piano.
+const uint8_t chords[32][5] = {
+  {60, 64, 67, 72, 76}, {60, 62, 69, 74, 77}, {59, 62, 67, 74, 77}, {60, 64, 67, 72, 76},
+  {60, 64, 69, 76, 81}, {60, 62, 66, 69, 74}, {59, 62, 67, 74, 79}, {59, 60, 64, 67, 72},
+  {57, 60, 64, 67, 72}, {50, 57, 62, 66, 72}, {55, 59, 62, 67, 71}, {55, 58, 64, 67, 73},
+  {53, 57, 62, 69, 74}, {53, 56, 62, 65, 71}, {52, 55, 60, 67, 72}, {52, 53, 57, 60, 65},
+  {50, 53, 57, 60, 65}, {43, 50, 55, 59, 65}, {48, 52, 55, 60, 64}, {48, 55, 58, 60, 64},
+  {41, 53, 57, 60, 64}, {42, 48, 57, 60, 63}, {44, 53, 59, 60, 62}, {43, 53, 55, 59, 62},
+  {43, 52, 55, 60, 64}, {43, 50, 55, 60, 65}, {43, 50, 55, 59, 65}, {43, 51, 57, 60, 66},
+  {43, 52, 55, 60, 67}, {43, 50, 55, 60, 65}, {43, 50, 55, 59, 65}, {36, 48, 55, 58, 64}
+};
+// Bars 33 and 34, and the last chord
+const uint8_t runs[2][16] = {
+  {36, 48, 53, 57, 60, 65, 60, 57, 60, 57, 53, 57, 53, 50, 53, 50},
+  {36, 47, 67, 71, 74, 77, 74, 71, 74, 71, 67, 71, 62, 65, 64, 62}
+};
+const uint8_t last[5] = {36, 48, 64, 67, 72};
+const char loudness[] = "22334543223343322212233344555443321";  // of each bar: 1 to 5
+
+bool on[128];  // the notes that ring
+
+void stop_from(int lowest) {
+  for (int note = lowest; note < 128; note++) {
+    if (on[note]) f4_note_off(note);
+    on[note] = false;
+  }
+}
+
+void play(int note, int velocity) {
+  if (on[note]) f4_note_off(note);
+  f4_note_on(note, velocity + f4_random(5));
+  on[note] = true;
+}
+
+// Each bar has 16 steps.
+void play_step(int bar, int step) {
+  int velocity = 46 + 6 * (loudness[bar] - '0');
+  if (step == 0) stop_from(0);  // all notes of a bar ring until the next bar
+
+  if (bar < 32) {
+    int note = "01234234"[step % 8] - '0';
+    velocity += note == 4 ? 7 : note == 0 ? 4 : -3;  // the highest note sings
+    play(chords[bar][note], step < 8 ? velocity : velocity - 4);
+  } else if (bar < 34) {
+    if (bar == 33 && step >= 12) stop_from(48);  // the last four notes do not ring
+    play(runs[bar - 32][step], velocity);
+  } else if (step == 0) {
+    for (int note = 0; note < 5; note++) play(last[note], velocity + 2 * note);
+  } else if (step == 12) stop_from(0);
+}
+
+void loop(void) {
+  static bool playing;
+  static int step;
+  static uint32_t since, next;  // when it started or stopped, and when the next step comes
+
+  if (f4_pushed(FRONT_LEFT, 1.7)) {
+    playing = !playing;
+    step = 0;
+    since = next = f4_ms();
+    if (playing) f4_midi(0xC0, 0, 0);  // a piano, if the music program lets the F4 choose
+    else stop_from(0);
+  }
+
+  if (playing && f4_ms() >= next) {
+    play_step(step / 16, step % 16);
+    int slower = step - 33 * 16;  // from bar 34
+    next += 215 + (slower > 15 ? 90 : slower > 0 ? 6 * slower : 0);  // ms
+    step = (step + 1) % (35 * 16);
+  }
+
+  if (playing) f4_light(FRONT_LEFT, GREEN, step % 2);  // flashes with the music
+  else f4_light(FRONT_LEFT, RED, 0.5 + 0.5 * cosf((f4_ms() - since) % 2400 / 1200.0 * M_PI));  // a slow pulse
+}
+</script>
+<script type="text/plain" data-example>
 // Memory game
 // Watch the lights, then press the keys in the same order. Each round adds one. Press a key to start.
 // The best score is kept, also without power.
@@ -2342,6 +2428,7 @@ const ICONS = {  // on a square of 12 by 12, with the middle at 0, 0
   w: '<path d="M-4-3.2-2 3.2 0-1.8l2 5 2-6.4"/>', a: '<path d="M-3.2 3.4 0-3.6l3.2 7M-2.1 1.1h4.2"/>', s: '<path d="M2.6-2.4C1.8-3.9-2.5-4-2.5-1.7S2.8-.2 2.8 1.8-1.9 4.2-2.8 2.3"/>', d: '<path d="M-2.6-3.4h1.7a3.4 3.4 0 0 1 0 6.8h-1.7z"/>',
   pen: '<path d="M-3.9 3.9l.7-2.8L2.3-4.4a1.5 1.5 0 0 1 2.1 2.1L-1.1 3.2zM1.2-3.3l2.1 2.1"/>',
   note: '<circle cx="-1.7" cy="2.7" r="1.6"/><path d="M-.1 2.7v-7q.5 2.2 3.1 2.9"/>',
+  song: '<circle cx="-2.9" cy="2.9" r="1.4"/><circle cx="2.7" cy="2.1" r="1.4"/><path d="M-1.5 2.9v-6l5.6-.9v6.1M-1.5-1.4l5.6-.9"/>',
   cat: '<path d="M-4-4.2V.4a4 3.8 0 0 0 8 0v-4.6L1.6-2.3h-3.2zM-1.5.3v.1M1.5.3v.1"/>',
   cup: '<path d="M-4.2-1.3h6.2v2.6a2.7 2.7 0 0 1-2.7 2.7h-.8a2.7 2.7 0 0 1-2.7-2.7zM2-.5h.8a1.5 1.5 0 0 1 0 3h-1M-2.5-4.4v1.2M.3-4.4v1.2"/>',
   star: '<path d="M0-4.4l1.3 2.8 3.1.4-2.3 2.1.6 3L0 2.4l-2.7 1.5.6-3-2.3-2.1 3.1-.4z"/>', clock: '<circle r="4.2"/><path d="M0-2.3V0l1.8 1.2"/>', film: '<path d="M-4.4-3.3h8.8v6.6h-8.8zM-1.2-1.5 1.7 0l-2.9 1.5z"/>', light: '<path d="M0-4.6v2M0 2.6v2M-4.6 0h2M2.6 0h2M-3.2-3.2l1.3 1.3M1.9 1.9l1.3 1.3M3.2-3.2 1.9-1.9M-1.9 1.9l-1.3 1.3"/>',
@@ -2354,6 +2441,7 @@ const LOOKS = {  // for each key, in the order of KEYS: its icon, and the colour
   'Mouse': [['up', '#fff'], ['down', '#fff'], ['left', '#fff'], ['right', '#fff']],
   'Rapid trigger, for games': [['w', '#1fd655'], ['s', '#ff3b30'], ['a', '#ff3b30'], ['d', '#1fd655']],
   'MIDI pads': [['note', '#3b78ff'], ['note', '#a040ff'], ['note', '#00d5e0'], ['note', '#ff5fa8']],
+  'MIDI song': [[''], [''], ['song', '#ff3b30'], ['']],
   'Memory game': [['', '#ff3b30'], ['', '#ffb800'], ['', '#3b78ff'], ['', '#1fd655']],
   'ASCII art': [[''], [''], ['cat', '#ff3b30'], ['']],
   'Keep PC awake': [[''], [''], ['cup', '#ff3b30'], ['']],

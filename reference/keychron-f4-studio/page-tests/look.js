@@ -19,13 +19,12 @@ const parts = {
   async desk(c) {
     // and the server unpacks the compiler itself, as Azure does
     await c.running();
-    const cards = await c.eval(`cards.map((card) => {
+    const names = `cards.map((card) => {
       const range = document.createRange();
       range.selectNodeContents(card.querySelector('b'));
       const text = range.getBoundingClientRect(), box = card.getBoundingClientRect();
-      return [card.textContent, box.width, text.bottom <= box.bottom && text.width <= box.width - 2];
-    })`);
-    ok('ten cards of 82 px, and their names fit', cards.length === 10 && cards.every(([, width, fits]) => width === 82 && fits), cards);
+      return [card.textContent, box.width, text.height < 36 && text.bottom <= box.bottom && text.width <= box.width - 2];
+    })`;
     for (const [width, height, mobile] of [
       [1920, 1080],
       [1440, 900],
@@ -45,6 +44,13 @@ const parts = {
       const good =
         now.tooWide <= 0 && now.header === 50 && now.free > 0 && now.rowFits && (mobile || now.tooHigh <= 0) && (width < 1366 || now.column <= 0);
       ok(`${width} x ${height}: fits`, good, now);
+      const cards = await c.eval(names);
+      ok('  eleven cards, and their names fit in two lines', cards.length === 11 && cards.every(([, , fits]) => fits), cards);
+      if (width >= 1366) {
+        const gallery = await c.eval("[$('examples').scrollWidth, $('examples').clientWidth]");
+        ok('  all cards in view', gallery[0] <= gallery[1], [gallery, cards[0][1]]);
+      }
+      if (width === 1920) ok('  they are 82 px wide', cards.every(([, wide]) => wide === 82), cards);
       await c.shot(`${width}.png`);
     }
     await c.size(1440, 900, false, 2);

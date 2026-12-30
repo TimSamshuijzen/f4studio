@@ -144,5 +144,33 @@ class F4 {
   f4.sent = [];
   f4.run(3000, NONE);
   check('and goes away', [f4.sent.at(-1), f4.sent.filter((one) => one.startsWith('midi 128')).length], ['midi 176 1 0', 2]);
+
+  // ---- The song: 35 bars of 16 steps, 122.56 s with the slow end and a short silence ----
+  f4 = new F4(programs['MIDI song']);
+  f4.run(5000, NONE);
+  check('silent at first, with a red light', [f4.sent, f4.lights[2][0]], [[], 0xFF0000]);
+  const isOn = (message) => message.startsWith('midi 144'), noteOf = (message) => Number(message.split(' ')[2]);
+  const ringing = new Set(), wrong = [];
+  const listen = (sent) => {  // each note must stop before it starts again
+    for (const message of sent) {
+      if (ringing.has(noteOf(message)) === isOn(message) || !/^midi 1(44|28) /.test(message)) wrong.push(message);
+      ringing[isOn(message) ? 'add' : 'delete'](noteOf(message));
+    }
+    return sent;
+  };
+  const play = (ms) => { f4.sent = []; f4.run(ms, NONE); return listen(f4.sent); };
+  const [piano, ...start] = f4.press(2, 3.5);
+  check('the key starts it: a piano, and the notes C and E', [piano, listen(start).filter(isOn).map(noteOf)], ['midi 192 0 0', [60, 64]]);
+  const flashes = new Set();
+  for (let ms = 0; ms < 1000; ms++) { play(1); flashes.add(f4.lights[2].join()); }
+  check('the light flashes green', [...flashes].sort(), [`${0x00FF00},0`, `${0x00FF00},255`]);
+  const one = play(122560), two = play(122560);
+  check('the song repeats, with all its notes', [one.join() === two.join(), one.filter(isOn).length], [true, 549]);
+  play(60000);
+  const left = ringing.size;
+  listen(f4.press(2, 3.5));
+  check('the key stops it, and all notes', [left > 3, [...ringing], f4.lights[2][0]], [true, [], 0xFF0000]);
+  check('each note stops before it starts again', wrong, []);
+  check('nothing plays on', play(5000), []);
   finish();
 })();
