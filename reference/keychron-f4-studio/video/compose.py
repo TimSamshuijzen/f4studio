@@ -139,7 +139,7 @@ def setup():
     S.steps = [np.asarray(Image.open(f'art/step{k}.png'), np.float32) for k in range(3)]; S.shade = (np.clip((np.arange(W)-1000)/420, 0, 1)**1.2)[None, :, None].astype(np.float32)   # the steps beside the F4
     S.point = {n: Image.open(f'art/{n}.png') for n in ('arrow', 'hand', 'beam')}
     S.says = [np.asarray(Image.open(f'art/say{k}.png'), np.float32) for k in range(len(json.load(open('art/says.json', encoding='utf8'))))]
-    S.title = [np.asarray(Image.open(f'art/title{k}.png'), np.float32) for k in (1, 2, 3)]; S.chip, S.off, S.keys = [np.asarray(Image.open(f'art/{name}.png'), np.float32) for name in ('chip', 'chip-off', 'keys')]
+    S.title = [np.asarray(Image.open(f'art/title{k}.png'), np.float32) for k in (1, 2, 3, 4)]; S.chip, S.off, S.keys = [np.asarray(Image.open(f'art/{name}.png'), np.float32) for name in ('chip', 'chip-off', 'keys')]
 def over(im, art, x, y, alpha=1.0):  # art: with alpha; x and y can be between two pixels
     if alpha <= .003: return
     ix, iy = int(np.floor(x)), int(np.floor(y)); fx, fy = x-ix, y-iy
@@ -226,7 +226,7 @@ def frame(n):
         over(im, S.says[i], (W-1500)/2, 966+12*(1-ease((t-t0)/.55)), a)
     tt = cue('title')
     if tt and t > tt[0]:
-        for i, (y, d) in enumerate([(596, 0), (732, .28), (846, .56)]): q = (t-tt[0]-d)/1.0; over(im, S.title[i], 1216, y+22*(1-out(q)), ease(q*1.1))
+        for i, (y, d) in enumerate([(596, 0), (732, .28), (846, .56), (914, .84)]): q = (t-tt[0]-d)/1.0; over(im, S.title[i], 1216, y+22*(1-out(q)), ease(q*1.1))
     im = im*(1-ease((t-END+.95)/.9))
     return (np.clip(im, 0, 255)+.5).astype(np.uint8).tobytes()
 if __name__ == '__main__':

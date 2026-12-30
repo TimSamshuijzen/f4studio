@@ -53,12 +53,12 @@ module.exports = async (a) => {
   await a.move([KEY(0), .5, .1], .75); await a.wait(.05); await a.down('thock-soft'); await a.move([KEY(0), .52, .97], .5, 0); await a.wait(.4); await a.up('thack-soft');
   await a.wait(.35); await a.down('thock-soft'); await a.wait(.2); await a.up('thack-soft'); await a.wait(1.2);
   // ---- 4. The examples ----
-  a.cam(470, 280, 1.72, 2.2);  // near the examples
+  a.cam(508, 280, 1.72, 2.2);  // near the examples
   a.say('Or start from an example.', 4.6, .9);
   await a.move(['#examples button:nth-child(2)', .5, .6], 1.8); await a.wait(.35);
-  for (const k of [3, 4, 5, 6, 7, 8, 9, 10]) { await a.move([`#examples button:nth-child(${k})`, .5, .55 + .06 * (k % 2)], .3, 0); await a.wait(.08); }
+  for (const k of [3, 4, 5, 6, 7, 8, 9, 10, 11]) { await a.move([`#examples button:nth-child(${k})`, .5, .55 + .06 * (k % 2)], .3, 0); await a.wait(.08); }
   a.cam(768, 432, 1.05, 2.2, .3);  // the examples and the simulator together
-  await a.click(['#examples button:nth-child(8)', .5, .55], .6);
+  await a.click(['#examples button:nth-child(9)', .5, .55], .6);
   await a.until("$('status').textContent === 'Running'");
   await a.wait(1.7);
   // ---- 5. The real F4 still has Keychron's firmware ----

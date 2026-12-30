@@ -45,5 +45,6 @@ const bold = (t) => t.replace(/(Run on F4|VIBE|in C|copy|Studio firmware|Keychro
   await shot('title1', `<div style="display:flex;align-items:center;gap:22px;padding:14px 20px 44px;font-size:92px;letter-spacing:-.015em;line-height:1;${shade}">${LOGO.replace('<svg ', '<svg width="100" height="100" style="filter:drop-shadow(0 6px 14px #0009)" ')}<span><b style="font-weight:700">F4</b> Studio</span></div>`, 640, 160, 1);
   await shot('title2', `<div style="padding:6px 22px;width:600px;text-wrap:balance;font-size:31px;line-height:1.36;color:#f1ece4;${shade}">${LINE}</div>`, 640, 110, 1);
   await shot('title3', `<div style="padding:8px 22px;font-size:40px;font-weight:600;letter-spacing:.005em;${shade}">f4stud.io</div>`, 640, 76, 1);
+  await shot('title4', `<div style="padding:8px 22px;font-size:22px;line-height:1.36;color:#ddd7ce;${shade}">F4 Studio is not affiliated with Keychron</div>`, 640, 50, 1);
   fs.writeFileSync('art/says.json', JSON.stringify(says)); await c.close(); process.exit(0);
 })();
