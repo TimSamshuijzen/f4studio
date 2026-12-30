@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tim Samshuijzen
 //
-// vibe_answers.js - pastes four answers of an AI (answers/) in VIBE, and tries the programs. The AI got the prompt of
+// vibe_answers.js - pastes five answers of an AI (answers/) in VIBE, and tries the programs. The AI got the prompt of
 // VIBE and nothing else, so this also shows that the prompt tells enough.
 //
 //   node vibe_answers.js
@@ -26,7 +26,7 @@ test(85, {}, async (c) => {
   };
 
   await c.running();
-  for (const name of ['game', 'timer', 'video', 'lights']) {
+  for (const name of ['game', 'timer', 'video', 'music', 'lights']) {
     await c.click('#vibe-open');
     await c.eval(paste(fs.readFileSync(`${__dirname}/answers/${name}.md`, 'utf8')));
     await c.sleep(50);
@@ -68,6 +68,16 @@ test(85, {}, async (c) => {
       await press(1, 3.4, 1000);
       await c.sleep(100);
       ok('a key that you hold repeats', /^Right×\d\d$/.test((await c.sent()).join()), await c.sent());
+    }
+    if (name === 'music') {
+      await c.eval("$('clear').click()");
+      await press(2, 2, 2800);
+      const notes = async () => (await c.sent()).filter((x) => x.startsWith('Note')).map((x) => /Note (.+),/.exec(x)[1]).reverse().join(' ');
+      ok('Für Elise', /^E5 D♯5 E5 D♯5 E5 B4 D5 C5 (A4 A2|A2 A4) E3 A3 C4/.test(await notes()), await notes());
+      await press(2, 2, 100);
+      await c.eval("$('clear').click()");
+      await c.sleep(1000);
+      ok('the same key stops it', (await c.sent()).length === 0, await c.sent());
     }
     if (name === 'lights') {
       await c.eval("$('clear').click()");

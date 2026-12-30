@@ -148,7 +148,7 @@ module.exports = async (a) => {
   a.say('No idea how to write it? VIBE makes a prompt for an AI.', 5.4, .7);
   await a.move('#vibe-open', 1.35); a.cam(768, 432, 1.17, 1.8, .1); await a.wait(.6); await a.click();
   await a.wait(.7);
-  await a.click('#vibe-ideas button:nth-child(5)', .9); await a.wait(.9);
+  await a.click('#vibe-ideas button:nth-child(6)', .9); await a.wait(.9);
   a.cam(768, 445, 1.24, 3);
   await a.click('#vibe-copy', 1.0);
   await a.wait(.45); await a.carry('page', 'chat');

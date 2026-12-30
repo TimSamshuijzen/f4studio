@@ -61,7 +61,7 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 | `start.js` | What the page starts with, and that it stores no code and no idea in the browser. |
 | `vibe.js` | The gallery, About, VIBE, a file that you drop on the page, and Copy in Output. It also checks that the flow chart in About has the same steps as the Firmware window, and that its words and drawings fit in their boxes. |
 | `video.js` | The button Video and its window: the video plays, stops when the window closes, and fits in the page. |
-| `vibe_answers.js` | Four programs that an AI wrote with the prompt of VIBE (`answers/`). |
+| `vibe_answers.js` | Five programs that an AI wrote with the prompt of VIBE (`answers/`). |
 | `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `run`: also MIDI, and an F4 with a Studio firmware of before MIDI. `enter`: the Enter key of the F4 must not press a button of the page again. |
 | `unplug.js` | The F4 is unplugged between a question of the page and the answer, also while a program is on its way. |
 | `firmware.js install`, `wrong`, `again`, `look` | The Firmware window, with a made-up bootloader that is as strict as the real one, and a made-up window for saving a file. `look` also checks the drawing of the reset button. |

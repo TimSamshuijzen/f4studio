@@ -397,7 +397,7 @@
     .boards svg { height: auto; }
     .screen { min-height: 80px; }
     .vibe { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 12px 16px 16px; }
-    #vibe-ideas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    #vibe-ideas { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .idea { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 4px; padding: 9px 2px 7px; }
     .idea svg { grid-row: auto; }
     .idea small { display: none; }
@@ -2722,6 +2722,16 @@ const IDEAS = [  // to start with in VIBE: a name, an icon, a short line, and th
   ['Game', 'star', 'Be quick, but not on red', 'A reaction game. A key lights up green: I must push it before its light fades out. Each hit makes the game a little faster. Sometimes a key lights up red: then I must not touch it. A miss or a wrong key costs one of my three lives, and all lights flash red once. When the game is over, the lights show it, and the score and the best score go to the Output panel. The best score stays without power. While the game waits, a slow wave goes over the lights, and any key starts a new game.'],
   ['Timer', 'clock', '25 minutes of focus', 'A focus timer that uses only the lights. The front right key starts 25 minutes of work. The four lights together are the time that is left: they are green, and fade out one after the other. Then all lights breathe blue for a break of 5 minutes, and after that they blink until I push a key. The front left key pauses and goes on: the lights that are on turn yellow during a pause. A deep press on the back left key starts again from the beginning. To test it: while I hold the back right key, the time goes faster, up to 300 times at the bottom.'],
   ['Video', 'film', 'Keys for DaVinci Resolve', 'Keys for editing video in DaVinci Resolve on Windows. The back keys go back and forward through the video: a press is one frame (the left and right arrow keys), and when I hold a key, it repeats, faster when I press deeper, up to 40 frames a second. The front left key cuts the clip at the playhead with Ctrl+B on a normal press, and undoes with Ctrl+Z on a deep press. The front right key plays and stops with the space bar. Each key has its own colour, and gets brighter the deeper it is.'],
+  ['Music', 'song', 'MIDI song', `Für Elise by Beethoven, for a music program. The front left key starts the song from the beginning, and stops it. The song repeats until I stop it. While it plays, this key flashes green: on for one step of the music, and off for the next. When it does not play, the key pulses slowly in red. The other keys do nothing, and their lights are off.
+
+Each bar has 6 steps of 220 ms. A dot is a step without a new note, and C4 is MIDI note 60. When the song starts, choose the piano with MIDI program change 0. Play softly, with the right hand a little louder than the left. A note of the right hand stops 30 ms before the next one starts. The notes of the left hand ring until the end of the bar.
+
+The song starts with two steps: E5 D#5. Then comes part A, part A again but with A4 . . B4 C5 D5 as the last bar of the right hand, part B, and part A. From there it repeats, from the first part A.
+
+Part A, right hand: E5 D#5 E5 B4 D5 C5 | A4 . . C4 E4 A4 | B4 . . E4 G#4 B4 | C5 . . E4 E5 D#5 | E5 D#5 E5 B4 D5 C5 | A4 . . C4 E4 A4 | B4 . . E4 C5 B4 | A4 . . . E5 D#5
+Part A, left hand: . . . . . . | A2 E3 A3 . . . | E2 E3 G#3 . . . | A2 E3 A3 . . . | . . . . . . | A2 E3 A3 . . . | E2 E3 G#3 . . . | A2 E3 A3 . . .
+Part B, right hand: E5 . . G4 F5 E5 | D5 . . F4 E5 D5 | C5 . . E4 D5 C5 | B4 . E4 E4 E5 E4 | E5 E5 E6 D#5 E5 D#5 | E5 D#5 E5 D#5 E5 D#5
+Part B, left hand: C3 G3 C4 . . . | G2 G3 B3 . . . | A2 E3 A3 . . . | E2 E3 . . . . | . . . . . . | . . . . . .`],
   ['Lights', 'light', 'Northern lights to play with', 'A light show that I play with my fingers. When I do nothing, the four lights drift slowly through the colours of the northern lights. A press sends a wave of a new colour from that key to the keys beside it, and then to the key across: the deeper the press, the brighter and faster the wave. Waves mix where they meet. When all four keys are down at once, the lights sparkle white like fireworks. It sends nothing to the computer.'],
 ];
 $('vibe-rules').textContent = `${block('vibe-rules-text').trimEnd()}\n\n\`\`\`c\n${block('f4.h').trimEnd()}\n\`\`\`\n`;
