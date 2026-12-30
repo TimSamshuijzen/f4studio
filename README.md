@@ -1,7 +1,7 @@
 # F4 Studio
 
 [F4 Studio](https://f4stud.io) is a web app for writing small C programs for the Keychron F4 HE 8K, a keypad with four
-magnetic keys. A program can send keys, text and mouse movements, react to how deep each key is, and control the light
+magnetic keys. A program can send keys, text, mouse movements and MIDI, react to how deep each key is, and control the light
 below each key. The compiler and a simulator run in the page, so you can try a program without the keypad.
 
 [![F4 Studio: examples at the top, the code below them, and the simulator with a pressed key on the right](reference/photos/f4-studio.png)](https://f4stud.io)

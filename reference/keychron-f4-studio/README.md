@@ -32,7 +32,7 @@ The compiler is LLVM 23.1.5 (Clang, `ld.lld` and `wasm-ld`) as one WebAssembly p
 `src/index.html` has the editor, the compiler and the simulator. Its parts are text blocks in that file:
 
 - `f4.h`: the functions that a program can use.
-- `f4_runtime.c` and `libc.c`: the code behind these functions, compiled together with each program. They need only eight functions from outside, `f4_host_...`. The simulator has them, and `f4_device.c` has them for the F4.
+- `f4_runtime.c` and `libc.c`: the code behind these functions, compiled together with each program. They need only nine functions from outside, `f4_host_...`. The simulator has them, and `f4_device.c` has them for the F4.
 - `f4_link.h` and `f4.ld`: the memory that a program and the firmware share, and the places of a program in memory. `f4_link.h` is a copy of `loader/f4_link.h`: change both.
 - The examples, and the workers of the compiler and the simulator.
 - `vibe-rules-text`: the part of the VIBE prompt that is the same for each idea. After it, the page adds all of `f4.h`.
@@ -60,7 +60,7 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 | `vibe.js` | The gallery, About, VIBE, a file that you drop on the page, and Copy in Output. It also checks that the flow chart in About has the same steps as the Firmware window, and that its words and drawings fit in their boxes. |
 | `video.js` | The button Video and its window: the video plays, stops when the window closes, and fits in the page. |
 | `vibe_answers.js` | Four programs that an AI wrote with the prompt of VIBE (`answers/`). |
-| `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `enter`: the Enter key of the F4 must not press a button of the page again. |
+| `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `run`: also MIDI, and an F4 with a Studio firmware of before MIDI. `enter`: the Enter key of the F4 must not press a button of the page again. |
 | `unplug.js` | The F4 is unplugged between a question of the page and the answer, also while a program is on its way. |
 | `firmware.js install`, `wrong`, `again`, `look` | The Firmware window, with a made-up bootloader that is as strict as the real one, and a made-up window for saving a file. `look` also checks the drawing of the reset button. |
 | `buttons.js` | No button moves or changes its size, in 19 states and at 8 sizes of the window. The bar in Run on F4 and Keep on F4 fits, and so does the text in Your F4. |
@@ -139,6 +139,18 @@ A mistake in a program cannot harm the firmware. The program runs in the unprivi
 
 Any program on the computer that can use the raw HID connection can also send a program to the F4, in the same way as VIA can change the key layout.
 
+### MIDI
+
+For music programs on the computer, the F4 is also a USB MIDI instrument. The loader sends the messages of a program itself, not through QMK:
+
+- A program can send at most 64 messages in one `loop()`. They go to the computer at once, 15 in a packet.
+- When no program on the computer listens, the computer takes no packets. The loader then forgets the messages that wait, so that they do not come much later. It never waits for the computer.
+- The loader remembers which notes are on. When a program stops, crashes or is replaced, it ends these notes, and resets the controls of the channels that were used. It does the same when the computer starts to listen again.
+- What the computer sends to the F4 over MIDI is read, and not used.
+- The packets are 512 bytes with high-speed USB, and 64 bytes when the F4 is on an old hub. USB allows no other sizes.
+
+The page can see in the answer to `F4_STATUS` if a firmware has MIDI. Programs of before MIDI run on this firmware too, and programs with MIDI run on a firmware of before it, but then nothing arrives at the computer. The page tells the user so, and **Firmware** can then update the F4.
+
 The files in `loader/`:
 
 | File | What it does |
@@ -146,7 +158,7 @@ The files in `loader/`:
 | `f4_loader.c` | The commands of the page, the kept program, the numbers, and the connection with QMK. |
 | `f4_sandbox.c` | Runs a function of the program without rights, and always comes back. |
 | `f4_link.h` | The memory that a program and the firmware share. |
-| `loader.patch` | Small changes in the firmware: 32 KB of RAM, two functions with another name, and the USB name. |
+| `loader.patch` | Small changes in the firmware: 32 KB of RAM, two functions with another name, the USB name, and the size of the MIDI packets. |
 | `test_main.c` | Runs the loader in an emulator: only for `test_loader.js`. |
 
 ## Install the firmware from the page
@@ -169,7 +181,7 @@ Tested with a simulated bootloader (unplugging at several moments, a wrong byte,
 
 ## Build the firmware
 
-First run `../keychron-f4-he-8k-qmk/build.sh` (the GCC build) and `build_compiler.sh`. Then, in WSL:
+First run `../keychron-f4-he-8k-qmk/build.sh studio` (the GCC build with MIDI) and `build_compiler.sh`. Then, in WSL:
 
 ```bash
 ./make_platform.sh site
@@ -192,16 +204,16 @@ node build_firmware.js $P/firmware-test 4 $P/platform-test
 node test_loader.js qemu-system-arm $P/firmware-test/f4.elf
 ```
 
-The test sends all examples and a program with 60,000 characters of calculations to the emulator, and compares what they do with the simulator. It also runs 26 programs with mistakes, and tests the transfer, the kept program and the numbers. The loader, the start-up code and the interrupt code are the real ones. The keys, the USB connection, the lights and the flash are not.
+The test sends all examples and a program with 60,000 characters of calculations to the emulator, and compares what they do with the simulator. It also runs 26 programs with mistakes, and tests the transfer, the kept program, the numbers, and that no MIDI note stays on. The four parts can run at the same time: add `same`, `mistakes`, `keep` or `midi` to the command. The loader, the start-up code and the interrupt code are the real ones. The keys, the USB connection, the lights and the flash are not.
 
 ## Results
 
-| | GCC 14.2 | Clang in WebAssembly | with the program loader |
-|---|---|---|---|
-| Firmware size | 76,196 bytes | 87,776 bytes | 93,104 bytes |
-| RAM for data | 9,664 bytes | 9,204 bytes | 11,388 bytes |
-| Deepest stack in an interrupt | 104 bytes | 88 bytes | 88 bytes |
-| Deepest stack in the main loop | 644 bytes | 600 bytes | 600 bytes |
+| | GCC 14.2 | Clang in WebAssembly | with the program loader | and with MIDI |
+|---|---|---|---|---|
+| Firmware size | 76,196 bytes | 87,776 bytes | 93,104 bytes | 96,140 bytes |
+| RAM for data | 9,664 bytes | 9,204 bytes | 11,388 bytes | 15,416 bytes |
+| Deepest stack in an interrupt | 104 bytes | 88 bytes | 88 bytes | not measured |
+| Deepest stack in the main loop | 644 bytes | 600 bytes | 600 bytes | not measured |
 
 The stack numbers follow direct calls only, not calls through function pointers.
 
@@ -216,9 +228,12 @@ The build without the program loader was flashed to the keypad and read back wit
 
 The build with the program loader was also flashed, and read back without differences. Programs run on the real chip: 9,592 bytes arrive in about 60 ms, and ten programs with mistakes were all stopped, as in the emulator. A first build had a fault that all Clang builds before it had too (see "Good to know"): sometimes a `float` changed when an interrupt came. The build of 93,104 bytes has the correction. On the real chip, it gave the right 62,679 characters of calculations in three of three runs. All four keys, the lights, and running and keeping a program from the page work.
 
+The build with MIDI, 96,140 bytes, was flashed and read back without differences too. This is the one that the page installs. Windows 11 shows it as the MIDI device Keychron F4 Studio, and all other parts are still there. A program that sent 1000 messages a second for 6 seconds lost none. Stop during a chord ended the notes, and after 3 seconds without a listener, no old messages came. The example MIDI pads played with soft and hard presses, and no note stayed on. It also works in a music program. Not tested: macOS, Linux, an old USB hub, and installing this build with the page on a real F4.
+
 ## Good to know
 
 - `-fshort-enums` is necessary. GCC gives an enum the smallest type that fits, and Clang does not do that by itself. Without it, the layout of data structures is different.
+- `-fno-math-errno` is necessary for programs on the F4. Without it, Clang does not use the square root of the chip alone, but calls `sqrtf()`. In `math.h` of the page that is the same function, so it calls itself, and the result was 0. `test_loader.js same` compares `sqrtf()` on both sides now.
 - Clang starts a second program for assembly files, and a page cannot do that. `build_firmware.js` therefore does those files in two runs: first `-E`, then the assembly.
 - Clang leaves out `(void) __get_FPSCR();`, because nothing uses the result. ChibiOS does that at the end of each interrupt to make the chip save its FPU registers. Without it, they come back with other values. `clang.patch` has an instruction in its place that Clang keeps. `test_loader.js` finds this fault, because most interrupts in `test_main.c` do not use the FPU.
 - QMK compiles `board.c` with an option of its own (`init_hooks.h`). `make_platform.sh` copies it.

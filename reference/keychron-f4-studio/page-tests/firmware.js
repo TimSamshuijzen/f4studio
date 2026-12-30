@@ -409,7 +409,7 @@ test(100, { setup: fs.readFileSync(`${__dirname}/usb.js`, 'utf8') + SAVER }, asy
     };
     await flash(studio);
     await install();
-    ok('it has the Studio firmware already: no copy | ' + (await text()), (await buttons()) === 'install,back,close', await buttons());
+    ok('it has the Studio firmware already: no copy | ' + (await text()), (await buttons()) === 'install,back,close' && (await text()).includes('the newest version'), await buttons());
     await c.eval('usb.erases = 0');
     await c.click('#firmware-install');
     await says('already had');

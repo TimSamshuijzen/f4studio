@@ -206,6 +206,7 @@ The F4 is not in Keychron's version of QMK, so a version for it was made. The fi
 | `f4_he_8k`                   | The code for the F4. The keys are in `keymaps/default/keymap.c`. |
 | `keychron-shared-code.patch` | Three small changes that the F4 needs in Keychron's shared code  |
 | `build.sh`                   | Compiles the firmware in WSL. It does not touch the keypad.      |
+| `f4_he_8k/keymaps/studio/`   | The same keys, with MIDI: only for the firmware of F4 Studio.    |
 | `f4-he-8k-qmk.bin`           | The compiled firmware, 76 KB                                     |
 
 Keychron's code reads the sensors through a shift register, which the F4 does not use. The new code in `sensors.c` reads

@@ -565,7 +565,7 @@
     <dl>
       <dt>Mouse or finger</dt><dd>Presses a key 0.5 to 3.5 mm deep. The ruler beside the key shows how deep.</dd>
       <dt><kbd>Q</kbd> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd></dt><dd>Press a key all the way, when you are not typing in the code.</dd>
-      <dt>Sent to the computer</dt><dd>What a real F4 sends: keys, text, the mouse. The simulator only shows it.</dd>
+      <dt>Sent to the computer</dt><dd>What a real F4 sends: keys, text, the mouse, MIDI. The simulator only shows it.</dd>
       <dt>Output</dt><dd>Mistakes in your code, and the lines of <code>f4_print()</code>. Click a mistake to go to its line.</dd>
     </dl>
 
@@ -579,6 +579,7 @@ void loop(void) { }   // 1000 times a second</pre>
       <dt>How deep a key is</dt><dd><code>f4_travel</code>, <code>f4_down</code>, <code>f4_pushed</code>, <code>f4_released</code></dd>
       <dt>Keys and text</dt><dd><code>f4_key</code>, <code>f4_tap</code>, <code>f4_press</code>, <code>f4_release</code>, <code>f4_type</code>, <code>f4_pause</code></dd>
       <dt>Mouse</dt><dd><code>f4_mouse</code>, <code>f4_scroll</code></dd>
+      <dt>MIDI, for music</dt><dd><code>f4_note_on</code>, <code>f4_note_off</code>, <code>f4_control</code>, <code>f4_bend</code>, <code>f4_midi</code></dd>
       <dt>Lights</dt><dd><code>f4_light</code>, <code>f4_rgb</code>, <code>f4_hue</code></dd>
       <dt>Time and chance</dt><dd><code>f4_ms</code>, <code>f4_random</code></dd>
       <dt>Numbers that stay</dt><dd><code>f4_save</code>, <code>f4_load</code>, also without power</dd>
@@ -620,6 +621,7 @@ void loop(void) { }   // 1000 times a second</pre>
       <li>Connect shows which firmware your F4 has, and changes nothing on it. For the browser, the F4 is a new device with the other firmware, so click Connect once with each firmware.</li>
       <li>Run on F4 starts your program, until you stop it or unplug the F4.</li>
       <li>Keep on F4 also starts it each time you plug in the F4, on any computer. To skip it once, hold the front right key while you plug in the F4.</li>
+      <li>With MIDI, music programs see the F4 as the instrument Keychron F4 Studio. An older Studio firmware has no MIDI: to update it, click Firmware, then Install this…</li>
       <li>All this was tested on one F4 HE 8K, with Chrome on Windows 11. It was not tested on macOS or Linux.</li>
     </ul>
 
@@ -746,7 +748,7 @@ My idea: <mark id="vibe-mark"></mark>
 
 <!-- The part of the prompt of VIBE that is the same for each idea. After it comes f4.h. -->
 <script type="text/plain" id="vibe-rules-text">
-The Keychron F4 HE 8K is a small USB keypad with four keys in a square: two at the back and two at the front. The keys are magnetic, so a program knows how deep each key is: 0 to 3.5 mm. Below each key is a colour light. The F4 has no screen and no sound. For the computer it is a keyboard and a mouse. Keychron F4 Studio compiles C programs for the F4 in the browser, runs them in a simulator, and can put them on a real F4.
+The Keychron F4 HE 8K is a small USB keypad with four keys in a square: two at the back and two at the front. The keys are magnetic, so a program knows how deep each key is: 0 to 3.5 mm. Below each key is a colour light. The F4 has no screen, and makes no sound itself. For the computer it is a keyboard, a mouse, and a MIDI instrument for music programs. Keychron F4 Studio compiles C programs for the F4 in the browser, runs them in a simulator, and can put them on a real F4.
 
 Give me all of main.c in one code block. After it, tell me in a few lines what each key does. I paste your answer in F4 Studio and try it. Then I tell you what to change, or I give you the text of the Output panel. After each change, give me all of main.c again.
 
@@ -755,7 +757,7 @@ Rules for the program:
 - loop() runs 1000 times a second and must return at once. Never wait in it. For something that takes time, remember in static variables what goes on, and compare f4_ms() with the time that it started.
 - Use the depth of the keys where that makes the program better. f4_pushed(key, 1.7) is a normal press, and f4_pushed(key, 3) a deep one. Each of them is true in one loop() only, each time the key goes deeper than that, and you can use several depths of one key. Depths from 0.5 to 3.3 mm are easy to reach, and the first 0.3 mm must do nothing. A deep press passes the depth of a normal press on its way down. So when one key has a normal and a deep action, do the normal action when the key comes back up without having been deep.
 - The lights are the only display. Use colour, level, blinking and slow breathing to show what the program does and what each key is for. While the program waits for me, at least one light is on.
-- Send something to the computer once for each press, and not again in each loop(). Only f4_key(), f4_mouse() and f4_scroll() are for each loop(). Each f4_press() needs an f4_release(). Typing goes at about 250 characters a second.
+- Send something to the computer once for each press, and not again in each loop(). Only f4_key(), f4_mouse(), f4_scroll(), f4_control() and f4_bend() are for each loop(). Each f4_press() needs an f4_release(), and each f4_note_on() an f4_note_off(). Typing goes at about 250 characters a second.
 - If my idea uses shortcuts of a program or of the computer, use the ones for Windows, unless I say something else.
 - f4_save() writes to flash memory, which wears out. Use it only when a number changed that must stay without power, never in each loop().
 - f4_print() writes a line in the Output panel of F4 Studio. Use it for a score or a result, a few lines at most.
@@ -806,6 +808,15 @@ void f4_type(const char *text);            // types text, for a computer with a 
 void f4_pause(int ms);                     // what you send after this comes later. loop() itself does not wait
 void f4_mouse(float right, float down);    // moves the mouse. Small parts of a step add up
 void f4_scroll(float down);                // scrolls, in lines. Small parts of a line add up
+
+// ---- MIDI: the F4 is also a music instrument, for music programs ----
+// A note is a number: 60 is the C in the middle of a piano, 61 is C sharp. These functions use channel 1.
+
+void f4_note_on(int note, int velocity);   // starts a note. velocity: 1 (soft) to 127 (hard)
+void f4_note_off(int note);                // stops it. Each f4_note_on() needs one
+void f4_control(int number, int value);    // moves a control to 0 to 127. 1: modulation, 7: volume, 64: pedal, 74: filter
+void f4_bend(float amount);                // bends the notes: -1 is down, 0 is not bent, 1 is up
+void f4_midi(int status, int data1, int data2);  // any other message for a channel, or the clock. At most 64 in one loop()
 
 // ---- The light below each key ----
 
@@ -876,6 +887,7 @@ enum { MOUSE_LEFT = 1 << 28, MOUSE_RIGHT = 1 << 29, MOUSE_MIDDLE = 1 << 30 };
 void FROM_HOST(keys)(int modifiers, const uint8_t keys[6]);        // the keyboard keys that are down now
 void FROM_HOST(media)(int usage);                                  // the media key that is down now, or 0
 void FROM_HOST(mouse)(int buttons, int right, int down, int scroll_down);
+void FROM_HOST(midi)(int status, int data1, int data2);
 void FROM_HOST(light)(int key, int colour, int level);             // level: 0 to 255
 void FROM_HOST(text)(const char *text, int length);
 int FROM_HOST(random)(void);                                       // 32 random bits
@@ -1029,6 +1041,47 @@ static void send(void) {
   if (buttons != sent_buttons || right || down_ || lines) f4_host_mouse(sent_buttons = buttons, right, down_, lines);
 }
 
+// ---- MIDI. It does not wait in the row: a note goes to the computer at once ----
+
+static int messages;  // in this call of loop()
+
+static int seven_bits(int value) { return value < 0 ? 0 : value > 127 ? 127 : value; }
+
+void f4_midi(int status, int data1, int data2) {
+  static bool told;
+  int kind = status >> 4;
+  if (status < 0x80 || status > 0xFF || (kind == 0xF && status < 0xF8)) return;
+  if (messages == 64) {
+    if (!told) f4_print("Too much MIDI at once: the rest is skipped.");
+    told = true;
+    return;
+  }
+  messages++;
+  f4_host_midi(status, kind == 0xF ? 0 : seven_bits(data1), kind == 0xC || kind == 0xD || kind == 0xF ? 0 : seven_bits(data2));
+}
+
+static bool is_note(int note) { return note >= 0 && note < 128; }
+
+void f4_note_on(int note, int velocity) { if (is_note(note)) f4_midi(0x90, note, velocity < 1 ? 1 : velocity); }  // 0 would stop it
+void f4_note_off(int note) { if (is_note(note)) f4_midi(0x80, note, 0); }
+
+// These two send only a new value, so a program can call them in each loop().
+void f4_control(int number, int value) {
+  static uint8_t sent[128];  // the value + 1, or 0: nothing yet
+  if (number < 0 || number > 127 || sent[number] == seven_bits(value) + 1) return;
+  sent[number] = (uint8_t)(seven_bits(value) + 1);
+  f4_midi(0xB0, number, value);
+}
+
+void f4_bend(float amount) {
+  static int sent = 8192;
+  int bend = 8192 + (int)roundf(fminf(fmaxf(amount, -1), 1) * 8192);
+  if (bend > 16383) bend = 16383;
+  if (bend == sent) return;
+  sent = bend;
+  f4_midi(0xE0, bend & 127, bend >> 7);
+}
+
 // ---- The lights ----
 
 void f4_light(int key, int colour, float level) {
@@ -1079,6 +1132,7 @@ void FOR_HOST(start)(void) { setup(); }
 void FOR_HOST(ms)(float a, float b, float c, float d) {  // each millisecond, with the travel of the four keys in mm
   const float mm[F4_KEYS] = {a, b, c, d};
   now++;
+  messages = 0;
   for (int key = 0; key < F4_KEYS; key++) take_travel(key, mm[key]);
   loop();
   next_action();
@@ -1341,6 +1395,14 @@ void f4_host_mouse(int buttons, int right, int down, int scroll_down) {
   f4_link.scroll = (int8_t)scroll_down;
   f4_link.news |= F4_NEW_MOUSE;
 }
+void f4_host_midi(int status, int data1, int data2) {
+  if (f4_link.midi_count == F4_MIDI) return;
+  uint8_t *message = f4_link.midi[f4_link.midi_count++];
+  message[0] = (uint8_t)status;
+  message[1] = (uint8_t)data1;
+  message[2] = (uint8_t)data2;
+  f4_link.news |= F4_NEW_MIDI;
+}
 void f4_host_light(int key, int colour, int level) { f4_link.light[key] = (uint32_t)level << 24 | (colour & 0xFFFFFF); }
 void f4_host_text(const char *text, int length) {
   if (f4_link.text_length + length + 1 > (int)sizeof f4_link.text) {
@@ -1393,7 +1455,8 @@ void __aeabi_memclr8(void *to, size_t n) SAME_AS(__aeabi_memclr);
 #define F4_PROGRAM_SIZE (F4_MEMORY_SIZE - F4_STACK_SIZE)
 #define F4_MAGIC 0x31503446         // "F4P1". The 1 is the version of this file
 
-enum { F4_NEW_KEYS = 1, F4_NEW_MEDIA = 2, F4_NEW_MOUSE = 4, F4_NEW_SAVED = 8 };
+enum { F4_NEW_KEYS = 1, F4_NEW_MEDIA = 2, F4_NEW_MOUSE = 4, F4_NEW_SAVED = 8, F4_NEW_MIDI = 16 };
+#define F4_MIDI 64                  // MIDI messages in one step
 
 typedef struct {
   uint32_t magic;
@@ -1414,6 +1477,9 @@ typedef struct {
   uint16_t media;
   uint16_t text_length;
   char text[1024];                  // the lines of f4_print() in this step, each with \n
+  // Programs of before MIDI do not have this: look at it only with F4_NEW_MIDI
+  uint8_t midi_count;
+  uint8_t midi[F4_MIDI][3];         // the messages: status, data 1 and data 2
 } f4_link_t;
 
 #endif
@@ -1666,6 +1732,42 @@ void loop(void) {
 }
 </script>
 <script type="text/plain" data-example>
+// MIDI pads
+// Each key is a note for a music program: press it softly or hard. Hold it deep for some vibrato.
+
+#include "f4.h"
+
+const int note[F4_KEYS] = {60, 64, 67, 72};  // C, E, G, and a higher C
+const int colour[F4_KEYS] = {BLUE, PURPLE, CYAN, PINK};
+
+void loop(void) {
+  static uint32_t began[F4_KEYS];  // when the key went down
+  static bool on[F4_KEYS];         // the note plays
+  static float vibrato;
+
+  float deepest = 0;
+  for (int key = 0; key < F4_KEYS; key++) {
+    if (f4_pushed(key, 0.5)) began[key] = f4_ms();
+    uint32_t ms = f4_ms() - began[key];
+
+    if (f4_pushed(key, 1.5) && !on[key]) {
+      f4_note_on(note[key], 220 / sqrtf(ms + 1));  // the faster the key goes down, the louder
+      on[key] = true;
+    }
+    if (f4_released(key, 1.2) && on[key]) {
+      f4_note_off(note[key]);
+      on[key] = false;
+    }
+    if (on[key] && ms > 400) deepest = fmaxf(deepest, f4_travel(key));
+    f4_light(key, colour[key], 0.1 + 0.9 * f4_travel(key) / F4_FULL_TRAVEL);
+  }
+
+  float goal = fmaxf(deepest - 2, 0) / 1.5 * 40;  // at the bottom: 40 of 127
+  vibrato += (goal - vibrato) / 200;              // it comes and goes slowly
+  f4_control(1, vibrato);
+}
+</script>
+<script type="text/plain" data-example>
 // Memory game
 // Watch the lights, then press the keys in the same order. Each round adds one. Press a key to start.
 // The best score is kept, also without power.
@@ -1807,7 +1909,8 @@ void loop(void) {
 <script type="text/plain" id="compiler-worker.js">
 const SIMULATOR = ['--target=wasm32'];
 const F4 = ['--target=thumbv7em-none-eabihf', '-mcpu=cortex-m4', '-mfloat-abi=hard', '-mfpu=fpv4-sp-d16',
-  '-ffunction-sections', '-fdata-sections', '-ffp-contract=off'];  // off: the same results as in the simulator
+  '-ffunction-sections', '-fdata-sections', '-ffp-contract=off',  // off: the same results as in the simulator
+  '-fno-math-errno'];  // without it, sqrtf() in math.h calls itself, and not the instruction of the chip
 const FLAGS = ['-std=gnu23', '-O2', '-nostdinc', '-isystem', '/f4', '-Wall',
   '-fno-color-diagnostics', '-fno-caret-diagnostics', '-fmessage-length=0',
   // as on the F4: char has no sign, an enum is as small as possible, and 0.5 is a float
@@ -2026,6 +2129,7 @@ function start({ made, saved }) {
       keys: (modifiers, at) => events.push({ modifiers, keys: [...new Uint8Array(program.memory.buffer, at, 6)].filter(Boolean) }),
       media: (media) => events.push({ media }),
       mouse: (buttons, right, down, scroll) => events.push({ buttons, right, down, scroll }),
+      midi: (...midi) => events.push({ midi }),
       light: (key, colour, level) => { lights[key] = [colour, level]; changed = true; },
       text,
       random: () => crypto.getRandomValues(new Int32Array(1))[0],
@@ -2237,6 +2341,7 @@ const ICONS = {  // on a square of 12 by 12, with the middle at 0, 0
   more: '<path d="M-3.6 0h7.2M0-3.6v7.2"/>', less: '<path d="M-3.6 0h7.2"/>', ask: '<path d="M-2.4-2a2.4 2.4 0 1 1 3.6 2.1C.3.6 0 1 0 1.8M0 4.1v.1"/>', check: '<path d="M-3.9.4l2.6 2.6 5.2-5.8"/>',
   w: '<path d="M-4-3.2-2 3.2 0-1.8l2 5 2-6.4"/>', a: '<path d="M-3.2 3.4 0-3.6l3.2 7M-2.1 1.1h4.2"/>', s: '<path d="M2.6-2.4C1.8-3.9-2.5-4-2.5-1.7S2.8-.2 2.8 1.8-1.9 4.2-2.8 2.3"/>', d: '<path d="M-2.6-3.4h1.7a3.4 3.4 0 0 1 0 6.8h-1.7z"/>',
   pen: '<path d="M-3.9 3.9l.7-2.8L2.3-4.4a1.5 1.5 0 0 1 2.1 2.1L-1.1 3.2zM1.2-3.3l2.1 2.1"/>',
+  note: '<circle cx="-1.7" cy="2.7" r="1.6"/><path d="M-.1 2.7v-7q.5 2.2 3.1 2.9"/>',
   cat: '<path d="M-4-4.2V.4a4 3.8 0 0 0 8 0v-4.6L1.6-2.3h-3.2zM-1.5.3v.1M1.5.3v.1"/>',
   cup: '<path d="M-4.2-1.3h6.2v2.6a2.7 2.7 0 0 1-2.7 2.7h-.8a2.7 2.7 0 0 1-2.7-2.7zM2-.5h.8a1.5 1.5 0 0 1 0 3h-1M-2.5-4.4v1.2M.3-4.4v1.2"/>',
   star: '<path d="M0-4.4l1.3 2.8 3.1.4-2.3 2.1.6 3L0 2.4l-2.7 1.5.6-3-2.3-2.1 3.1-.4z"/>', clock: '<circle r="4.2"/><path d="M0-2.3V0l1.8 1.2"/>', film: '<path d="M-4.4-3.3h8.8v6.6h-8.8zM-1.2-1.5 1.7 0l-2.9 1.5z"/>', light: '<path d="M0-4.6v2M0 2.6v2M-4.6 0h2M2.6 0h2M-3.2-3.2l1.3 1.3M1.9 1.9l1.3 1.3M3.2-3.2 1.9-1.9M-1.9 1.9l-1.3 1.3"/>',
@@ -2248,6 +2353,7 @@ const LOOKS = {  // for each key, in the order of KEYS: its icon, and the colour
   'Scroll and volume': [['up', '#3b78ff'], ['down', '#3b78ff'], ['less', '#a040ff'], ['more', '#a040ff']],
   'Mouse': [['up', '#fff'], ['down', '#fff'], ['left', '#fff'], ['right', '#fff']],
   'Rapid trigger, for games': [['w', '#1fd655'], ['s', '#ff3b30'], ['a', '#ff3b30'], ['d', '#1fd655']],
+  'MIDI pads': [['note', '#3b78ff'], ['note', '#a040ff'], ['note', '#00d5e0'], ['note', '#ff5fa8']],
   'Memory game': [['', '#ff3b30'], ['', '#ffb800'], ['', '#3b78ff'], ['', '#1fd655']],
   'ASCII art': [[''], [''], ['cat', '#ff3b30'], ['']],
   'Keep PC awake': [[''], [''], ['cup', '#ff3b30'], ['']],
@@ -2857,13 +2963,41 @@ function addMovement(label, x, y, arrows) {
   newest.item.replaceChildren(label, element('small', { textContent: part(newest.x, '←→') + part(newest.y, '↑↓') || ' there and back' }));
 }
 
+// A control of MIDI has one item, which shows its last value.
+function addValue(label, value) {
+  let item = [...$('sent').children].find((one) => one.dataset.control === label);
+  if (!item) {
+    addSent(label);
+    item = newest.item;
+    item.dataset.control = label;
+    newest = null;
+  }
+  item.replaceChildren(label, element('small', { textContent: value }));
+}
+
+const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const noteName = (note) => `${NOTES[note % 12]}${Math.floor(note / 12) - 1}`;  // 60 is C4
+
+function showMidi([status, data1, data2]) {
+  const kind = status >> 4, channel = kind < 0xF && status & 15 ? `, channel ${(status & 15) + 1}` : '', note = `note${status & 15}-${data1}`;
+  if (kind === 0x9 && data2) addSent(`Note ${noteName(data1)}, ${data2}${channel}`, note);
+  else if (kind === 0x8 || kind === 0x9) sentUp(note);
+  else if (kind === 0xA) addValue(`Pressure ${noteName(data1)}${channel}`, data2);
+  else if (kind === 0xB) addValue(`Control ${data1}${channel}`, data2);
+  else if (kind === 0xC) addSent(`Instrument ${data1 + 1}${channel}`);
+  else if (kind === 0xD) addValue(`Pressure${channel}`, data1);
+  else if (kind === 0xE) addValue(`Bend${channel}`, (((data2 << 7 | data1) - 8192) / 8192).toFixed(2));
+  else addSent({ 0xF8: 'MIDI clock', 0xFA: 'MIDI start', 0xFB: 'MIDI continue', 0xFC: 'MIDI stop' }[status] ?? `MIDI ${status}`);
+}
+
 function type(text) {
   const typed = $('typed');
   typed.textContent = text === '\b' ? typed.textContent.slice(0, -1) : (typed.textContent + text).slice(-4000);
   $('screen').scrollTop = $('screen').scrollHeight;
 }
 
-function showSent({ modifiers, keys: now, media, buttons, right, down, scroll }) {
+function showSent({ modifiers, keys: now, media, buttons, right, down, scroll, midi }) {
+  if (midi) showMidi(midi);
   if (now) {
     const names = MODIFIERS.filter((name, bit) => modifiers >> bit & 1);
     const shift = Boolean(modifiers & 0x22), other = Boolean(modifiers & ~0x22);
@@ -2925,6 +3059,7 @@ let f4 = null;             // the connection
 let f4Other = null;        // or an F4 with other firmware, which cannot run programs
 let f4State = STOPPED;
 let f4Keeps = false;       // a program starts when the F4 is plugged in
+let f4Old = false;         // it has the first Studio firmware, which has no MIDI
 let f4Busy = false;        // a program is on its way to the F4
 let f4Work = Promise.resolve();
 let f4Answer = () => {};   // gets the next message from the F4
@@ -2959,6 +3094,7 @@ const F4_NOTES = {
   keychron: 'Works with Keychron Launcher. To run programs, first install the Studio firmware.',
   other: 'This F4 has other firmware. To run programs, first install the Studio firmware.',
   studio: 'Has the Studio firmware. To use Keychron Launcher again, click Firmware.',
+  old: 'Has an older Studio firmware, without MIDI. To update it, click Firmware.',
 };
 
 // With other firmware, an F4 cannot run programs. Then the first thing to do is Firmware, so that is the white button.
@@ -2972,14 +3108,19 @@ function showF4Buttons() {
 
 function showF4(text, kind = '') {
   const firmware = firmwareOfF4();
+  const old = firmware === 'studio' && f4Old;
   showF4Buttons();
   $('f4-status').textContent = text;
   $('f4-status').className = `status ${kind}`;
-  $('f4-note').textContent = F4_NOTES[firmware];
+  $('f4-note').textContent = F4_NOTES[old ? 'old' : firmware];
   $('f4-connect').disabled = firmware !== '';
   for (const name of ['keychron', 'studio']) {  // in the Firmware window
     $(`has-${name}`).textContent = firmware === name ? 'On your F4 now' : '';
     $(`firmware-to-${name}`).disabled = firmware === name;
+  }
+  if (old) {
+    $('has-studio').textContent = 'An older one is on your F4 now';
+    $('firmware-to-studio').disabled = false;
   }
   const canRemove = f4 && f4State !== RUNNING && f4Keeps;
   $('f4-stop').disabled = !f4 || (f4State !== RUNNING && !f4Keeps);
@@ -3016,6 +3157,7 @@ function followF4(status) {
   const before = f4State;
   f4State = status[3];
   f4Keeps = Boolean(status[4]);
+  f4Old = !status[7];
   if (before === RUNNING && f4State === CRASHED) print(`F4: the program stopped: ${explainCrash(status)}.`, 'error');
   if (before === RUNNING && f4State === HANGS) print('F4: the program stopped: setup() or loop() does not return.', 'error');
   if (!f4Busy) showF4(['Ready', 'Running', 'Stopped', 'Stopped'][f4State], ['ready', 'on', 'bad', 'bad'][f4State]);
@@ -3128,6 +3270,7 @@ async function runOnF4(keep) {
     if (answer[2] === 2) print('The program runs, but the F4 could not keep it.', 'error');
     else if (keep) print('Kept on the F4: the program starts each time you plug in the F4. To skip it once, hold the front right key while you plug in the F4.', 'info');
     else print('Runs on the F4, until you stop it or unplug the F4.', 'info');
+    if (f4Old && /\bf4_(note_on|note_off|control|bend|midi)\s*\(/.test(code)) print('This program sends MIDI, but the firmware on your F4 is from before MIDI. To update it, click Firmware.', 'warning');
   } catch (error) {
     print(`F4: ${error.message}.`, 'error');
   } finally {
@@ -3251,7 +3394,7 @@ class Bootloader {
 }
 
 // The page builds the firmware from its source. It must be exactly the firmware that was tested on a real F4.
-const FIRMWARE = '36c2e2f5a142dd906af9e8ee3342c5100001cdf859dc1a3a47a95e0cd4887eca';  // SHA-256
+const FIRMWARE = '4274af2a40d599902c01de0cc76ac3d566c366a4407f7f1512f97f9008bd79c8';  // SHA-256
 
 async function buildFirmware(show) {
   const response = await fetch('firmware/source.tar.gz');
@@ -3389,7 +3532,7 @@ $('firmware-choose').onclick = () => firmwareWork(async () => {
     : 'There is no complete firmware on this F4, so the page cannot see what it is. Only go on if this is an F4 HE 8K.';
   if (goal === 'keychron') showWork('put', `${about} ${keepsProgram(onF4) ? 'The program that you kept on it goes away. ' : ''}You can now put ${copy.name} on it.`);
   else if (good) showWork('install', `${about} Your copy from before that is still good: ${good}. If this is another F4, first save a copy of this one too.`, { buttons: ['save', 'install', 'back', 'close'] });
-  else if (ids.length && name === F4_NAME) showWork('install', 'This F4 already has the Studio firmware, so it needs no copy. You can install it again.');
+  else if (ids.length && name === F4_NAME) showWork('install', 'This F4 already has the Studio firmware, so it needs no copy. Install puts the newest version on it.');
   else showWork('save', `${about} Now save a copy of it. Without that file, you cannot go back.`);
 });
 

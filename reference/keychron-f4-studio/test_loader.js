@@ -8,7 +8,7 @@
 //   node test_loader.js QEMU F4.ELF [PART]
 //
 // QEMU: the command qemu-system-arm. F4.ELF: made with loader/test_main.c (README.md)
-// PART: same, mistakes or keep. Without it, all of them. They do not need each other, so they can run at the same time.
+// PART: same, mistakes, keep or midi. Without it, all of them. They do not need each other, so they can run at the same time.
 'use strict';
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -39,7 +39,7 @@ class Emulator {
       rest = lines.pop();
       for (const line of lines) {
         if (line === 'done' || line === 'ready') { this.finished(this.lines); this.lines = []; }
-        else if (/^(keys|media|mouse|light|answer|clear|erase|normal|interrupts|via)\b/.test(line)) this.lines.push(line);
+        else if (/^(keys|media|mouse|midi|light|answer|clear|erase|normal|interrupts|via)\b/.test(line)) this.lines.push(line);
         else this.bad.push(line);
       }
     };
@@ -104,6 +104,7 @@ class Simulator {
       keys: (modifiers, at) => this.lines.push(`keys ${hex(modifiers, ...bytes(at, 6))}`),
       media: (usage) => this.lines.push(`media ${hex(usage, usage >> 8)}`),
       mouse: (buttons, right, down, scroll) => this.lines.push(`mouse ${hex(buttons, right, down, -scroll)}`),
+      midi: (status, data1, data2) => this.lines.push(`midi ${hex(status >> 4, status, data1, data2)}`),
       light: (key, colour, level) => { this.lights[key] = [colour, level]; },
       text: (at, length) => { this.text += `${bytes(at, length).toString('latin1')}\n`; },
       random: () => {
@@ -165,11 +166,28 @@ void loop(void) {
     float x = (turn - 100) * 0.37f;
     char text[64];
     f4_print("%.4f %.4f %.4f %.4f %.4f", sinf(x), cosf(x), tanf(x), atanf(x), atan2f(x, 2));
+    f4_print("%.4f %.4f %.4f %.4f %.4f", sqrtf(fabsf(x)), 220 / sqrtf(x * x + 1), sqrtf(x + 5) >= 0 ? 1.0 : 2.0, fminf(x, 7), fmaxf(7, x));
+    f4_print("%.4f %.4f %.4f %.4f", floorf(x), ceilf(x), truncf(x), roundf(x));
     f4_print("%.4f %.4f %.4f %.4f", expf(x / 9), logf(fabsf(x) + 1), powf(1.1f, x), fmodf(x, 3));
     f4_print("%f %.1f %5d|%-5d|%05d %x %s %c", x, x, turn, turn, turn, turn, "text", 'c');
     char big[300]; memset(big, turn, sizeof big); memmove(big + 3, big, 200); memcpy(text, big + 5, 60); f4_print("%d %d", text[9], big[299]);
   }
 }`;
+
+const MUSIC = `#include <f4.h>
+void loop(void) {
+  for (int key = 0; key < 4; key++) {
+    if (f4_pushed(key, 1)) f4_note_on(60 + key * 4, 200 - f4_ms() % 256);
+    if (f4_released(key, 1)) f4_note_off(60 + key * 4);
+  }
+  f4_control(74, (int)(f4_travel(0) * 50));
+  f4_bend(f4_travel(1) / 2 - f4_travel(2) / 3);
+  f4_midi(0xD5, (int)(f4_travel(3) * 40), 99);
+  if (f4_ms() % 500 == 0) { f4_midi(0xF8, 1, 2); f4_midi(0xF0, 1, 2); f4_midi(0x7F, 1, 2); f4_note_on(128, 1); f4_control(-1, 0); for (int i = 0; i < 90; i++) f4_midi(0xA2, i, i); }
+}`;
+
+// One packet can have more MIDI messages.
+const oneByOne = (lines) => lines.flatMap((line) => (line.startsWith('midi ') ? line.slice(5).match(/.{8}/g).map((message) => `midi ${message}`) : line));
 
 const all = (what) => `#include <f4.h>
 #include <stdlib.h>
@@ -210,7 +228,7 @@ const MISTAKES = [  // name, program, state, bits that CFSR must have, address
 
 (async () => {
   const [qemu, elf, part] = process.argv.slice(2);
-  const parts = part ? [part] : ['same', 'mistakes', 'keep'];
+  const parts = part ? [part] : ['same', 'mistakes', 'keep', 'midi'];
   const compile = await startCompiler();
   const make = async (text) => {
     const { made, messages } = await compile(text, true);
@@ -225,7 +243,8 @@ const MISTAKES = [  // name, program, state, bits that CFSR must have, address
     check('status', answer.slice(0, 7), [0xF4, STATUS, 1, 0, 0, 0, 0]);
     check('normal keys', await emulator.send('K'), ['normal keys 01']);
     check('a message for VIA', (await emulator.send('H', [0x30, ...Array(31).fill(7)])), [`via 30${'07'.repeat(31)}`]);
-    for (const { name, text } of [...examples, { name: 'Four keys', text: FOUR_KEYS }, { name: 'Calculations', text: MATHS }]) {
+    let ends = [];  // of the notes that a program left on: they come when the next program starts
+    for (const { name, text } of [...examples, { name: 'Four keys', text: FOUR_KEYS }, { name: 'Calculations', text: MATHS }, { name: 'MIDI', text: MUSIC }]) {
       const made = await make(text);
       const began = await emulator.start(made, { id: 100 });
       const other = new Simulator((await compile(text)).made, emulator.now);
@@ -244,14 +263,24 @@ const MISTAKES = [  // name, program, state, bits that CFSR must have, address
       check(`${name}: runs`, (await emulator.state()).slice(3, 7), [RUNNING, 0, 0, 0]);
       // The F4 writes the numbers of f4_save() to flash, and the first time it erases that sector.
       const isExtra = (line) => line === 'clear' || (other.hasSaved && line.startsWith('erase'));
-      check(`${name}: ${other.lines.length} messages`, lines.filter((line) => !isExtra(line)), other.lines);
+      const sent = oneByOne(lines.filter((line) => !isExtra(line)));
+      if (ends.length) check(`${name}: the notes of the program before it end`, ends.filter((end) => !sent.includes(end) || !sent.splice(sent.indexOf(end), 1)), []);
+      check(`${name}: ${other.lines.length} messages`, sent, other.lines);
+      const left = new Set();
+      for (const line of other.lines) {
+        const [, kind, channel, note] = /^midi 0([89b])\w(\w)(\w\w)/.exec(line) ?? [];
+        if (kind === '9') left.add(`midi 088${channel}${note}00`);
+        if (kind === '8') left.delete(`midi 088${channel}${note}00`);
+        if (kind === 'b') left.add(`midi 0bb${channel}7900`);
+      }
+      ends = [...left];
       check(`${name}: ${other.text.length} characters of text`, output, other.text);
       check(`${name}: lights`, await emulator.send('L'), other.light());
     }
     check('no normal keys', await emulator.send('K'), ['normal keys 00']);
     const stopped = await emulator.ask(STOP);
     check('stop', [stopped.answer[1], stopped.lines.slice(0, 3)], [STOP, [`keys ${'00'.repeat(7)}`, 'media 0000', 'mouse 00000000']]);
-    check('normal keys again', [await emulator.send('K'), await emulator.send('L'), await emulator.pass(50)], [['normal keys 01'], [], []]);
+    check('normal keys again', [await emulator.send('K'), await emulator.send('L'), (await emulator.pass(50)).filter((line) => !line.startsWith('midi'))], [['normal keys 01'], [], []]);
   }
 
   async function mistakes() {
@@ -325,7 +354,59 @@ const MISTAKES = [  // name, program, state, bits that CFSR must have, address
     check('much text: whole lines, the last ones', [status[6], lines.at(-1), lines.at(-2), lines.slice(0, -1).every((line, index) => line === `line ${1000 - lines.length + 2 + index}`), lines.length > 180], [1, '', 'line 1000', true, true]);
   }
 
+  async function midi() {
+    const notes = async (...lines) => oneByOne((await Promise.all(lines)).flat()).filter((line) => line.startsWith('midi')).map((line) => line.slice(5));
+    check('the page can see that this firmware has MIDI', (await emulator.state())[7], 1);
+    // Key 0 holds a chord with a pedal, key 1 is a note, key 2 crashes, key 3 sends more than fits.
+    const music = await make(`#include <f4.h>
+      void loop(void) {
+        if (f4_pushed(0, 1)) { f4_note_on(60, 100); f4_note_on(64, 101); f4_midi(0x93, 67, 102); f4_control(64, 127); }
+        if (f4_pushed(1, 1)) f4_note_on(72, 90);
+        if (f4_released(1, 1)) f4_note_off(72);
+        if (f4_pushed(2, 1)) *(volatile int *)0 = 1;
+        if (f4_down(3)) for (int note = 0; note < 60; note++) f4_midi(0x95, note, 1);
+      }`);
+    const down = (key) => emulator.pass(5, [0, 1, 2, 3].map((one) => (one === key ? 210 : 0)));
+    const up = () => emulator.pass(5, [0, 0, 0, 0]);
+    const chord = ['09903c64', '09904065', '09934366', '0bb0407f'], ends = ['08803c00', '08804000', '08834300', '0bb07900'];
+    await emulator.start(music);
+    check('a chord', await notes(down(0)), chord);
+    check('it goes on', [await notes(up()), await notes(emulator.pass(3000))], [[], []]);
+    await emulator.ask(STOP);
+    check('Stop ends its notes, and lets go of the pedal', await notes(emulator.pass(5)), ends);
+    check('once', await notes(emulator.pass(500)), []);
+    await emulator.start(music);
+    await down(0); await up();
+    check('a crash ends its notes', [await notes(down(2)), (await emulator.state())[3]], [ends, CRASHED]);
+    await up();
+    await emulator.start(music);
+    await down(0); await up();
+    const again = await emulator.start(music);
+    check('so does the next program', await notes(emulator.pass(5)), ends);
+    check('that starts well', again.answer[2], 0);
+
+    // No program on the computer listens. One packet waits in the F4 until there is one.
+    const deaf = (value) => emulator.send('D', [value]);
+    await deaf(1);
+    for (let press = 0; press < 30; press++) { await down(1); await up(); }
+    await emulator.pass(300);
+    check('a note that waited ends at once', await notes(await deaf(0), emulator.pass(5)), ['0990485a', '08804800']);
+    check('and then all is normal', [await notes(down(1)), await notes(up())], [['0990485a'], ['08804800']]);
+    await down(0); await up();
+    await deaf(1);
+    await down(1); await emulator.pass(300); await emulator.ask(STOP); await up();
+    check('stopped while nothing listened: all notes end', await notes(await deaf(0), emulator.pass(5)), ['0990485a', '08803c00', '08804000', '08804800', '08834300', '0bb07900']);
+
+    // The computer takes one packet of 15 messages for each time that the F4 looks: 1 ms here, much faster on the F4.
+    await emulator.start(music);
+    await down(3); await emulator.pass(200); await up();
+    await emulator.ask(STOP);
+    const rest = await notes(emulator.pass(200));
+    check('too much: it still runs, and all 60 notes end', [(await emulator.state())[3], rest.filter((note) => note.startsWith('0885')).length, rest.length], [0, 60, 60]);
+  }
+
   try {
+    if (parts.includes('midi')) await midi();
     if (parts.includes('same')) await same();
     if (parts.includes('mistakes')) await mistakes();
     if (parts.includes('keep')) await keep();

@@ -1,5 +1,6 @@
 Changes for the program loader: the firmware uses only the first 32 KB of the RAM, two functions get another name because
 the loader comes before them, and the keypad has another name, so that the page knows that it can run programs.
+MIDI has the packet size of high-speed USB, and the one of full speed when the F4 is on an old hub: USB allows no other.
 
 --- a/lib/chibios-contrib/os/common/startup/ARMCMx/compilers/GCC/ld/AT32F405xB.ld
 +++ b/lib/chibios-contrib/os/common/startup/ARMCMx/compilers/GCC/ld/AT32F405xB.ld
@@ -34,8 +35,33 @@ the loader comes before them, and the keypad has another name, so that the page 
      return kc_raw_hid_rx(src, data, length);
  }
  
---- a/.build/obj_keychron_f4_he_8k_default/src/info_config.h
-+++ b/.build/obj_keychron_f4_he_8k_default/src/info_config.h
+--- a/tmk_core/protocol/usb_descriptor.h
++++ b/tmk_core/protocol/usb_descriptor.h
+@@ -314,7 +314,7 @@
+ #define MOUSE_EPSIZE 16
+ #define RAW_EPSIZE 32
+ #define CONSOLE_EPSIZE 32
+-#define MIDI_STREAM_EPSIZE 64
++#define MIDI_STREAM_EPSIZE 512
+ #define CDC_NOTIFICATION_EPSIZE 8
+ #define CDC_EPSIZE 16
+ #define JOYSTICK_EPSIZE 8
+--- a/keyboards/keychron/common/analog_matrix/usb_descriptor_override.c
++++ b/keyboards/keychron/common/analog_matrix/usb_descriptor_override.c
+@@ -48,6 +48,11 @@
+ }
+ 
+ void get_usb_descriptor_kb(const uint16_t wValue, const uint16_t wIndex, const uint16_t wLength, const void **const DescriptorAddress, uint16_t *size) {
++    if (wValue >> 8 == DTYPE_Configuration) {
++        uint16_t packet = (USB_DRIVER.otg->DSTS & DSTS_ENUMSPD_MASK) == DSTS_ENUMSPD_HS_480 ? MIDI_STREAM_EPSIZE : 64;
++        ConfigurationDescriptor->MIDI_In_Jack_Endpoint.Endpoint.EndpointSize  = packet;
++        ConfigurationDescriptor->MIDI_Out_Jack_Endpoint.Endpoint.EndpointSize = packet;
++    }
+ #if defined(JOYSTICK_ENABLE) && defined(XINPUT_ENABLE)
+ 
+     const uint8_t   DescriptorType  = (wValue >> 8);
+--- a/.build/obj_keychron_f4_he_8k_studio/src/info_config.h
++++ b/.build/obj_keychron_f4_he_8k_studio/src/info_config.h
 @@ -66,7 +66,7 @@
  #endif // MANUFACTURER
  

@@ -15,11 +15,13 @@
 #include "f4_link.h"
 #include "f4_sandbox.h"
 #include "raw_hid.h"
+#include "usb_endpoints.h"
 #include "usb_main.h"
 #include "via.h"
 
 enum { F4_STATUS = 1, F4_BEGIN, F4_DATA, F4_START, F4_STOP, F4_FORGET, F4_TEXT };
 #define F4_VERSION 1
+#define F4_HAS_MIDI 1  // the first Studio firmware answers 0 in that place
 
 // ---- Flash. The firmware is below KEPT, and QMK keeps its settings in the last 6 KB. ----
 
@@ -155,6 +157,72 @@ static void write_numbers(void) {
     eflStop(&EFLD1);
 }
 
+// ---- MIDI. The computer takes one packet at a time. When no program there listens, it takes none: then the F4 forgets
+// what waits. It remembers which notes are on at the computer, so that it can always stop them. ----
+
+extern usb_endpoint_in_t usb_endpoints_in[USB_ENDPOINT_IN_COUNT];  // of QMK
+
+#define MIDI_PACKET 15  // messages. Not 16: after a full packet of 64 bytes, USB needs an empty one
+#define MIDI_WAITING 256
+
+typedef struct { uint8_t kind, status, data1, data2; } midi_message_t;  // as USB sends it
+
+static midi_message_t midi[MIDI_WAITING];
+static uint32_t       midi_first, midi_count;
+static uint32_t       midi_notes[16][4];  // for each channel, a bit for each note that is on
+static uint16_t       midi_changed;       // the channels with a pedal, a bend and so on
+static bool           midi_quiet;         // first stop all notes
+static uint32_t       midi_time;          // when the computer was ready for a packet
+
+static void stop_midi(void) {
+    midi_count = 0;
+    midi_quiet = true;
+}
+
+static void take_midi(void) {
+    for (uint32_t i = 0; i < MIN(program->midi_count, F4_MIDI); i++) {
+        const uint8_t *message = program->midi[i], status = message[0];
+        if (status < 0x80 || (status >= 0xF0 && status < 0xF8)) continue;  // only for a channel, or the clock
+        if (midi_count == MIDI_WAITING) stop_midi();
+        midi[(midi_first + midi_count++) % MIDI_WAITING] = (midi_message_t){status >> 4, status, message[1] & 127, message[2] & 127};
+    }
+    program->midi_count = 0;
+}
+
+static void send_midi(void) {
+    usb_endpoint_in_t *endpoint = &usb_endpoints_in[USB_ENDPOINT_IN_MIDI];
+    if (!usb_endpoint_in_is_inactive(endpoint)) {
+        if (timer_elapsed32(midi_time) > 100) stop_midi();
+        return;
+    }
+    midi_time = timer_read32();
+
+    midi_message_t packet[MIDI_PACKET];
+    uint32_t       size = 0;
+    if (midi_quiet) {
+        for (uint32_t note = 0; note < 16 * 128 && size < MIDI_PACKET; note++) {
+            uint32_t *notes = &midi_notes[note / 128][note % 128 / 32], bit = 1U << note % 32;
+            if (*notes & bit) packet[size++] = (midi_message_t){0x8, 0x80 | note / 128, note % 128, 0};
+            *notes &= ~bit;
+        }
+        for (uint32_t channel = 0; channel < 16 && size < MIDI_PACKET; channel++) {
+            if (midi_changed & 1U << channel) packet[size++] = (midi_message_t){0xB, 0xB0 | channel, 121, 0};  // reset all controllers
+            midi_changed &= ~(1U << channel);
+        }
+        midi_quiet = size == MIDI_PACKET;  // then there can be more
+    }
+    while (!midi_quiet && midi_count && size < MIDI_PACKET) {
+        midi_message_t message = packet[size++] = midi[midi_first];
+        midi_first = (midi_first + 1) % MIDI_WAITING;
+        midi_count--;
+        uint32_t channel = message.status & 15, *notes = &midi_notes[channel][message.data1 / 32], bit = 1U << message.data1 % 32;
+        if (message.kind == 0x9 && message.data2) *notes |= bit;
+        else if (message.kind == 0x8 || message.kind == 0x9) *notes &= ~bit;
+        else if (message.kind != 0xC && message.kind != 0xF) midi_changed |= 1U << channel;
+    }
+    if (size) usb_endpoint_in_send(endpoint, (const uint8_t *)packet, size * sizeof *packet, TIME_IMMEDIATE, false);
+}
+
 static void send_keys(uint8_t modifiers, const uint8_t keys[6]) {
     report_keyboard_t report = {.mods = modifiers};
     if (keys) memcpy(report.keys, keys, 6);
@@ -171,6 +239,7 @@ static void stop(uint8_t new_state) {
         send_keys(0, NULL);
         host_consumer_send(0);
         send_mouse(0, 0, 0, 0);
+        stop_midi();
         clear_keyboard();
         if (!lights_were_on) rgb_matrix_disable_noeeprom();
         write_numbers();
@@ -190,6 +259,7 @@ static void run(void (*function)(void)) {
     if (news & F4_NEW_KEYS) send_keys(program->modifiers, program->keys);
     if (news & F4_NEW_MEDIA) host_consumer_send(program->media);
     if (news & F4_NEW_MOUSE) send_mouse(program->buttons, program->right, program->down, program->scroll);
+    if (news & F4_NEW_MIDI) take_midi();
     if (news & F4_NEW_SAVED) {
         memcpy(numbers, program->saved, sizeof numbers);
         numbers_new = true;
@@ -242,6 +312,7 @@ void housekeeping_task_user(void) {  // all the time
         for (int key = 0; key < 4; key++) program->travel[key] = travel_of(key);
         run(program->step);
     }
+    send_midi();
     if (numbers_new && timer_elapsed32(numbers_time) > 10000) write_numbers();  // the flash wears out by writing
 }
 
@@ -269,6 +340,7 @@ bool via_command_kb(uint8_t src, uint8_t *data, uint8_t length) {
             data[4] = has_kept;
             data[5] = text_count > 0;
             data[6] = text_lost;
+            data[7] = F4_HAS_MIDI;
             memcpy(&data[8], &f4_crash_cause, 4);
             memcpy(&data[12], &f4_crash_address, 4);
             text_lost = false;

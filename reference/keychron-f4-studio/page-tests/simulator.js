@@ -8,6 +8,15 @@
 const { ok, test } = require('./browser.js');
 const { FOUR_KEYS } = require('../page.js');
 
+const MUSIC = `#include "f4.h"
+void loop(void) {
+  f4_control(74, f4_travel(0) / F4_FULL_TRAVEL * 127);
+  if (f4_pushed(0, 1)) f4_bend(0.5);
+  if (f4_pushed(0, 2)) f4_midi(0x92, 61, 90);
+  if (f4_released(0, 2)) f4_midi(0x82, 61, 0);
+}
+`;
+
 test(95, {}, async (c) => {
   // The page says Running when it sends the program to its worker. On a busy computer, the worker starts later: when it
   // answers, the program runs, and a short press is not lost.
@@ -54,6 +63,17 @@ test(95, {}, async (c) => {
     await c.sleep(120);
   }
   ok('Q and A', (await c.sent()).slice(0, 2).join() === 'Win+H,Esc', await c.sent());
+  // MIDI: a note is lit while it is on, and a control has one item with its last value
+  await c.eval(`$('clear').click(); load(${JSON.stringify(MUSIC)}, 'x')`);
+  await started();
+  await c.key('keyDown', 'q', 'KeyQ', 81);
+  await c.sleep(250);
+  const list = () => c.eval("[...$('sent').children].map((item) => item.textContent + (item.classList.contains('down') ? ' (on)' : ''))");
+  ok('a note, a bend and a control', JSON.stringify(await list()) === '["Note C♯4, 90, channel 3 (on)","Bend0.50","Control 74127"]', await list());
+  await c.key('keyUp', 'q', 'KeyQ', 81);
+  await c.sleep(250);
+  ok('the note stops, the control goes back', JSON.stringify(await list()) === '["Note C♯4, 90, channel 3","Bend0.50","Control 740"]', await list());
+
   // examples
 
   await c.eval("cards.find((card) => card.textContent === 'Prompts').click()");
@@ -181,7 +201,7 @@ test(95, {}, async (c) => {
   const small = await load('#include "f4.h"\nvoid loop(void) {}\n');
   ok('the memory of a small program', /^Flash3\.\d of 60 KB,RAM11\.\d of 56 KB$/.test(small), small);
   const big = await load('#include "f4.h"\nint big[15000];\nvoid loop(void) { big[f4_random(15000)]++; }\n');
-  ok('too big for the F4: red', /^Flash\d\.\d of 60 KB,RAM69\.\d of 56 KBbad$/.test(big), big);
+  ok('too big for the F4: red', /^Flash\d\.\d of 60 KB,RAM70\.\d of 56 KBbad$/.test(big), big);
   const wrong = await load('#include "f4.h"\nvoid loop(void) { x }\n');
   ok('no numbers for a program with a mistake', wrong === 'Flash–,RAM–', wrong);
   // an example in the place of own code

@@ -9,7 +9,7 @@
 #   make_platform.sh [OUT]      OUT is ~/.cache/f4studio/platform if it is not given
 #   make_platform.sh site       also packs it for the page: src/firmware/source.tar.gz
 #
-# First run ../keychron-f4-he-8k-qmk/build.sh (it leaves the lists of files and options) and build_compiler.sh.
+# First run ../keychron-f4-he-8k-qmk/build.sh studio (it leaves the lists of files and options) and build_compiler.sh.
 #
 # OUT gets:
 #   w/        the source files, with both patches      newlib/, clang-res/   the headers
@@ -23,7 +23,7 @@ OUT=${1:-$HOME/.cache/f4studio/platform}
 W=${F4_WASM:-$HOME/.cache/f4studio}
 QMK=${F4_QMK:-$HOME/keychron-f4-qmk}
 GCC=$QMK/tools/root/usr
-BUILD=.build/obj_keychron_f4_he_8k_default
+BUILD=.build/obj_keychron_f4_he_8k_studio
 STARTUP=os/common/startup/ARMCMx/compilers/GCC
 ASSEMBLY="lib/chibios/$STARTUP/crt0_v7m.S lib/chibios/$STARTUP/vectors.S lib/chibios/os/common/ports/ARMv7-M/compilers/GCC/chcoreasm.S"
 LLVM=$HOME/.cache/fm1studio/wasm/llvm-project
@@ -31,7 +31,7 @@ LLVM=$HOME/.cache/fm1studio/wasm/llvm-project
 export LD_LIBRARY_PATH=$GCC/lib/x86_64-linux-gnu
 
 cd "$QMK/qmk_firmware"
-[ -f "$BUILD/obj.txt" ] || { echo "No GCC build in $PWD/$BUILD: run build.sh first."; exit 1; }
+[ -f "$BUILD/obj.txt" ] || { echo "No GCC build in $PWD/$BUILD: run build.sh studio first."; exit 1; }
 [ ! -e "$OUT" ] || [ -f "$OUT/sources" ] || { echo "$OUT is not a folder of this script: give another one."; exit 1; }
 rm -rf "$OUT"; mkdir -p "$OUT/w" "$OUT/rt/builtins/arm"
 

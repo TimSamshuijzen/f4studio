@@ -25,7 +25,7 @@ const parts = {
       const text = range.getBoundingClientRect(), box = card.getBoundingClientRect();
       return [card.textContent, box.width, text.bottom <= box.bottom && text.width <= box.width - 2];
     })`);
-    ok('nine cards of 82 px, and their names fit', cards.length === 9 && cards.every(([, width, fits]) => width === 82 && fits), cards);
+    ok('ten cards of 82 px, and their names fit', cards.length === 10 && cards.every(([, width, fits]) => width === 82 && fits), cards);
     for (const [width, height, mobile] of [
       [1920, 1080],
       [1440, 900],

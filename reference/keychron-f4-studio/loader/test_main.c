@@ -8,9 +8,11 @@
 //   H and 32 bytes   a message from the page             T and 4 bytes   how deep the keys are
 //   M and 2 bytes    that many milliseconds go by        P               unplugs the F4 and plugs it in again
 //   L                the lights                          K               does the normal key layout work?
+//   D and 1 byte     1: no program on the computer listens to MIDI, 0: one does
 
 #include QMK_KEYBOARD_H
 #include "f4_link.h"
+#include "usb_endpoints.h"
 #include "usb_main.h"
 #include "via.h"
 
@@ -35,7 +37,7 @@ static void get(void *to, uint32_t size) {
 }
 
 static void put(const char *name, const void *data, uint32_t size) {
-    static char line[100];
+    static char line[140];  // a full MIDI packet is 125 characters
     char       *end = line;
     while (*name) *end++ = *name++;
     for (const uint8_t *byte = data; size--; byte++) {
@@ -150,6 +152,22 @@ void     host_mouse_send(report_mouse_t *report) { put("mouse ", (const uint8_t[
 void     raw_hid_send(uint8_t *data, uint8_t length) { put("answer ", data, length); }
 bool     keychron_via_command_kb(uint8_t src, uint8_t *data, uint8_t length) { put("via ", data, length); return true; }
 USBDriver USBD2;
+
+// MIDI. As in the USB driver, a packet stays in the F4 until the computer takes it.
+usb_endpoint_in_t usb_endpoints_in[USB_ENDPOINT_IN_COUNT];
+static uint8_t  deaf, packet[64];
+static uint32_t packet_size;
+static void take_packet(void) {
+    if (packet_size && !deaf) { put("midi ", packet, packet_size); packet_size = 0; }
+}
+bool usb_endpoint_in_is_inactive(usb_endpoint_in_t *endpoint) { return !packet_size; }
+bool usb_endpoint_in_send(usb_endpoint_in_t *endpoint, const uint8_t *data, size_t size, sysinterval_t timeout, bool buffered) {
+    if (endpoint != &usb_endpoints_in[USB_ENDPOINT_IN_MIDI] || packet_size || size % 4 || size >= 64 || timeout != TIME_IMMEDIATE || buffered) put("BAD packet ", &size, 4);
+    memcpy(packet, data, size);
+    packet_size = size;
+    take_packet();
+    return true;
+}
 void __early_init(void) {}
 void __late_init(void) {}
 
@@ -213,6 +231,7 @@ int main(void) {
                 if (!check_registers(receive)) put("BAD registers", NULL, 0);
                 break;
             case 'T': get(travels, 4); break;
+            case 'D': get(&deaf, 1); take_packet(); break;
             case 'L': rgb_matrix_indicators_user(); break;
             case 'K': put("normal keys ", (const uint8_t[]){pre_process_record_user(0, NULL)}, 1); break;
             case 'I': put("interrupts ", (const void *)&interrupts, 4); break;

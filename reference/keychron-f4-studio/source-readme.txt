@@ -20,14 +20,16 @@ New in December 2026, by Tim Samshuijzen: w/keyboards/keychron/f4_he_8k/, w/load
 
 Changed in December 2026, by Tim Samshuijzen, for the F4 and for Clang (all in w/):
 
-  .build/obj_keychron_f4_he_8k_default/src/info_config.h
+  .build/obj_keychron_f4_he_8k_studio/src/info_config.h
   keyboards/keychron/common/keychron_raw_hid.c
-  keyboards/keychron/common/analog_matrix/analog_matrix.c, analog_matrix.h, analog_matrix_eeconfig.h
+  keyboards/keychron/common/analog_matrix/analog_matrix.c, analog_matrix.h, analog_matrix_eeconfig.h,
+    usb_descriptor_override.c
   lib/chibios/os/common/ports/ARMv7-M/chcore.c
   lib/chibios/os/common/startup/ARMCMx/compilers/GCC/ld/rules_code.ld
   lib/chibios-contrib/os/common/startup/ARMCMx/compilers/GCC/ld/AT32F405xB.ld
   lib/lib8tion/trig8.h
   tmk_core/protocol/chibios/usb_driver.h, usb_report_handling.h
+  tmk_core/protocol/usb_descriptor.h
 
 This firmware is not made by Keychron. It is free software, and comes without any warranty. The firmware as a whole
 has the GNU General Public License, version 3. The files have the licences that they name: the texts are in licences/.

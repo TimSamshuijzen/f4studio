@@ -296,6 +296,34 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         await c.sleep(1200);
         await go('f4-stop');
         await status('Ready');
+        // MIDI, and then the same on a Studio firmware of before MIDI: its answer has 0 in byte 7
+        const MUSIC = 'if (f4_pushed(FRONT_LEFT, 2)) f4_note_on(60, 100); if (f4_released(FRONT_LEFT, 1.5)) f4_note_off(60);';
+        await program(MUSIC);
+        await go();
+        await status('Running');
+        await press(2);
+        const notes = log.filter((x) => x.startsWith('midi')).join();
+        ok('MIDI: a note goes to the computer', notes === 'midi 09903c64,midi 08803c00' && !(await c.text('output')).includes('before MIDI'), [notes, await c.text('output')]);
+        await c.eval("window.answerNow = mock.answer; mock.answer = (hex) => answerNow(hex.startsWith('f401') ? hex.slice(0, 14) + '00' + hex.slice(16) : hex); mock.unplug(); mock.plug()");
+        await status('Running');
+        ok('an older Studio firmware: programs still run, and it tells about the update', /\| true \| Has an older Studio firmware.*click Firmware/.test(await panel()) && (await shown()) === 'Run on F4,Keep on F4,Stop' && (await next()) === 'Run on F4', [await panel(), await shown(), await next()]);
+        await go();
+        await output('from before MIDI');
+        await program('f4_light(0, RED, 1);');
+        await go();
+        await output('Runs on the F4');
+        ok('only a program with MIDI gets that message', !(await c.text('output')).includes('before MIDI'), await c.text('output'));
+        await c.click('#f4-firmware');
+        await c.until("$('firmware').open");
+        const older = await c.eval("['has-keychron', 'has-studio'].map((id) => $(id).textContent).join() + ['firmware-to-keychron', 'firmware-to-studio'].map((id) => $(id).disabled)");
+        ok('and the Firmware window can update it', older === ',An older one is on your F4 nowfalse,false', older);
+        await c.shot('older.png');
+        await c.click('#firmware-choice [data-close]');
+        await c.eval('mock.answer = answerNow; mock.unplug(); mock.plug()');
+        await status('Running');
+        ok('after the update: no word about it', (await panel()).includes('Has the Studio firmware') && (await c.eval("$('firmware-to-studio').disabled")), await panel());
+        await go('f4-stop');
+        await status('Ready');
         // each answer about the state now has version 9
         await c.eval("{ const answer = mock.answer; mock.answer = (hex) => answer(hex.startsWith('f401') ? 'f40109' + hex.slice(6) : hex); }");
         await c.eval('mock.unplug(); mock.plug()');

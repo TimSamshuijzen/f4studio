@@ -98,7 +98,7 @@
   const begin = () => {
     const read = (at, n) => new Uint8Array(program.memory.buffer, at, n).slice();
     program = new WebAssembly.Instance(new WebAssembly.Module(film.made), { f4: {
-      keys: (m, at) => f4.log.push(['keys', m, ...read(at, 6)]), media: () => {}, mouse: () => {},
+      keys: (m, at) => f4.log.push(['keys', m, ...read(at, 6)]), media: () => {}, mouse: () => {}, midi: () => {},
       light: (k, c, l) => { f4.lights[k] = [c, l]; }, text: (at, n) => text.push(...read(at, n), 10),
       random: () => (f4.random.length ? f4.random.shift() : (seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 0x9e3779b9 | 0)), save: (s, v) => { f4.saved[s] = v; }, load: (s) => f4.saved[s] ?? 0,
     } }).exports;
@@ -113,7 +113,7 @@
     async sendReport(id, d) {
       const a = d.slice(), v = new DataView(a.buffer); let wait = 1;
       switch (d[1]) {
-        case 1: a[2] = 1; a[3] = f4.state; a[4] = 0; a[5] = text.length > 0; a[6] = 0; break;
+        case 1: a[2] = 1; a[3] = f4.state; a[4] = 0; a[5] = text.length > 0; a[6] = 0; a[7] = 1; break;
         case 2: halt(); break;
         case 3: memory.set(d.subarray(4), (d[2] | d[3] << 8) * 28); return;
         case 4: { const size = v.getUint32(4, true), good = size % 4 === 0 && new DataView(memory.buffer).getUint32(0, true) === 0x31503446 && crc32(memory.subarray(0, size)) === v.getUint32(8, true); a[2] = good ? 0 : 1; wait = 230; f4.size = size; f4.good = good; if (good) setTimeout(begin, wait - 5); break; }

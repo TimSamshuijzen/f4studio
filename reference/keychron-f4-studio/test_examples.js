@@ -19,14 +19,15 @@ class F4 {
       keys: (modifiers, at) => this.sent.push([modifiers, ...bytes(at, 6)].filter((value, index) => !index || value).join(' ')),
       media: (usage) => this.sent.push(`media ${usage}`),
       mouse: (buttons, right, down, scroll) => this.sent.push(`mouse ${buttons} ${right} ${down} ${scroll}`),
+      midi: (...message) => this.sent.push(`midi ${message.join(' ')}`),
       light: (key, colour, level) => { this.lights[key] = [colour, level]; },
       text: () => {}, random: () => 0, save: () => {}, load: () => 0,
     } }).exports;
     this.program.start();
   }
-  run(ms, target) {
+  run(ms, target, speed = 0.06) {  // mm in each ms
     for (; ms > 0; ms--) {
-      this.travel = this.travel.map((mm, key) => mm + Math.sign(target[key] - mm) * Math.min(0.06, Math.abs(target[key] - mm)));
+      this.travel = this.travel.map((mm, key) => mm + Math.sign(target[key] - mm) * Math.min(speed, Math.abs(target[key] - mm)));
       this.program.ms(...this.travel);
     }
   }
@@ -106,5 +107,42 @@ class F4 {
   check('off again: nothing, with a red light', [f4.press(2, 3.5), f4.lights[2][0]], [[], 0xFF0000]);
   f4.run(120 * 1000, NONE);
   check('and it stays off', f4.sent, []);
+
+  // ---- MIDI: the exact messages ----
+  const midi = async (inLoop, ms = 1) => {
+    const { made, messages } = await compile(`#include "f4.h"\nvoid loop(void) { ${inLoop} }\n`);
+    if (!made) return messages;
+    const one = new F4(made);
+    one.run(ms, NONE);
+    return one.sent.map((message) => message.replace('midi ', ''));
+  };
+  check('a note, with a velocity of 1 to 127', await midi('f4_note_on(60, 100); f4_note_on(0, 0); f4_note_on(127, 999); f4_note_off(60);'), ['144 60 100', '144 0 1', '144 127 127', '128 60 0']);
+  check('no note that does not exist', await midi('f4_note_on(128, 1); f4_note_on(-1, 1); f4_note_off(128);'), []);
+  check('a control, only when it changes', await midi('f4_control(1, f4_ms() / 100); f4_control(7, 200); f4_control(7, 127); f4_control(128, 1);', 250), ['176 1 0', '176 7 127', '176 1 1', '176 1 2']);
+  check('a bend: all the way down, up, and back', await midi('static const float to[] = {0, 0, -1, -9, 1, 9, 0.5, 0, 0}; f4_bend(to[f4_ms()]);', 8), ['224 0 0', '224 127 127', '224 0 96', '224 0 64']);
+  check('other messages', await midi('f4_midi(0xC2, 5, 9); f4_midi(0xD0, 300, 9); f4_midi(0xAF, -4, 9); f4_midi(0xF8, 7, 9); f4_midi(0xFF, 0, 0);'), ['194 5 0', '208 127 0', '175 0 9', '248 0 0', '255 0 0']);
+  check('nothing that is not for a channel', await midi('f4_midi(0xF0, 1, 2); f4_midi(0xF7, 1, 2); f4_midi(0x7F, 1, 2); f4_midi(256, 1, 2); f4_midi(-1, 1, 2);'), []);
+  check('at most 64 in one loop()', (await midi('for (int i = 0; i < 100; i++) f4_midi(0x90, i, 1);', 3)).length, 3 * 64);
+  f4 = new F4(programs['MIDI pads']);
+  f4.run(10, NONE);
+  const strike = (key, speed) => {  // a short press, all the way down
+    f4.sent = [];
+    f4.run(3.5 / speed + 80, NONE.map((_, one) => (one === key ? 3.5 : 0)), speed);
+    f4.run(100, NONE);
+    return f4.sent;
+  };
+  const [soft, normal, hard] = [0.03, 0.1, 0.5].map((speed) => strike(0, speed));
+  check('a short press: only the note, without vibrato', [soft, normal, hard].map((sent) => [sent.length, sent[0].slice(0, 11), sent[1]]), Array(3).fill([2, 'midi 144 60', 'midi 128 60 0']));
+  const velocities = [soft, normal, hard].map((sent) => Number(sent[0].slice(12)));
+  check('the faster, the louder', velocities, [37, 66, 127]);
+  check('each key has its note', [0, 1, 2, 3].map((key) => strike(key, 0.1)[0].slice(9, 11)), ['60', '64', '67', '72']);
+  f4.sent = [];
+  f4.run(3000, [3.5, 0, 3.5, 0]);
+  const vibrato = f4.sent.filter((one) => one.startsWith('midi 176 1 ')).map((one) => Number(one.slice(11)));
+  check('held deep: the vibrato comes slowly, to less than a third', vibrato, Array.from({ length: vibrato.length }, (_, step) => step + 1));
+  check('two notes at once', [f4.sent.filter((one) => one.startsWith('midi 144')).length, vibrato.at(-1)], [2, 39]);
+  f4.sent = [];
+  f4.run(3000, NONE);
+  check('and goes away', [f4.sent.at(-1), f4.sent.filter((one) => one.startsWith('midi 128')).length], ['midi 176 1 0', 2]);
   finish();
 })();
