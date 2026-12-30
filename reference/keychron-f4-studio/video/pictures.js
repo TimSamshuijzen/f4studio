@@ -43,7 +43,7 @@ const bold = (t) => t.replace(/(Run on F4|VIBE|in C|copy|Studio firmware|Keychro
   await shot('keys', `<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:20px;width:190px;height:78px;border-radius:17px;background:#16191bdd;box-shadow:0 8px 18px #0005;font-size:23px;font-weight:600;color:#f3f1ed">${cap('Ctrl', 74)}<span style="color:#aab0b3">+</span>${cap('V', 48)}</div>`, 230, 118, 1);
   const shade = 'text-shadow:0 2px 5px #0007,0 0 34px #0009';
   await shot('title1', `<div style="display:flex;align-items:center;gap:22px;padding:14px 20px 44px;font-size:92px;letter-spacing:-.015em;line-height:1;${shade}">${LOGO.replace('<svg ', '<svg width="100" height="100" style="filter:drop-shadow(0 6px 14px #0009)" ')}<span><b style="font-weight:700">F4</b> Studio</span></div>`, 640, 160, 1);
-  await shot('title2', `<div style="padding:6px 22px;width:500px;text-wrap:balance;font-size:31px;line-height:1.36;color:#f1ece4;${shade}">${LINE}</div>`, 640, 110, 1);
+  await shot('title2', `<div style="padding:6px 22px;width:600px;text-wrap:balance;font-size:31px;line-height:1.36;color:#f1ece4;${shade}">${LINE}</div>`, 640, 110, 1);
   await shot('title3', `<div style="padding:8px 22px;font-size:40px;font-weight:600;letter-spacing:.005em;${shade}">f4stud.io</div>`, 640, 76, 1);
   fs.writeFileSync('art/says.json', JSON.stringify(says)); await c.close(); process.exit(0);
 })();

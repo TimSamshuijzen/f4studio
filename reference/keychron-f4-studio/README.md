@@ -109,7 +109,7 @@ What you see in the video:
 | `moves.py` | Takes the noise out of the pictures of these moves, and of the camera that goes around the F4. |
 | `pictures.js` | Draws the captions, the three steps beside the F4, the pointers, the title and the frame of the window. |
 | `compose.py`, `look.py` | The edit: put the camera, the captions and the F4 over the filmed page. |
-| `sound.py` | Calculates the sound. |
+| `sound.py` | Calculates the sound: clicks, keys, and slow music without a beat. |
 | `check.py` | Counts the frames, and shows where the picture jumps. |
 | `chrome.js` | Starts Chrome and a small web server. |
 

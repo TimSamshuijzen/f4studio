@@ -53,11 +53,12 @@ module.exports = async (a) => {
   await a.move([KEY(0), .5, .1], .75); await a.wait(.05); await a.down('thock-soft'); await a.move([KEY(0), .52, .97], .5, 0); await a.wait(.4); await a.up('thack-soft');
   await a.wait(.35); await a.down('thock-soft'); await a.wait(.2); await a.up('thack-soft'); await a.wait(1.2);
   // ---- 4. The examples ----
-  a.cam(768, 432, 1.05, 2.4);  // the examples and the simulator together
-  a.say('Or start from an example.', 4.2, .8);
-  await a.move(['#examples button:nth-child(2)', .5, .6], 1.5); await a.wait(.25);
-  for (const k of [3, 4, 5, 6]) { await a.move([`#examples button:nth-child(${k})`, .5, .55 + .06 * (k % 2)], .27, 0); await a.wait(.03); }
-  await a.click(['#examples button:nth-child(7)', .5, .55], .4);
+  a.cam(470, 280, 1.72, 2.2);  // near the examples
+  a.say('Or start from an example.', 4.6, .9);
+  await a.move(['#examples button:nth-child(2)', .5, .6], 1.8); await a.wait(.35);
+  for (const k of [3, 4, 5, 6, 7, 8, 9]) { await a.move([`#examples button:nth-child(${k})`, .5, .55 + .06 * (k % 2)], .3, 0); await a.wait(.08); }
+  a.cam(768, 432, 1.05, 2.2, .3);  // the examples and the simulator together
+  await a.click(['#examples button:nth-child(7)', .5, .55], .6);
   await a.until("$('status').textContent === 'Running'");
   await a.wait(1.7);
   // ---- 5. The real F4 still has Keychron's firmware ----
@@ -82,7 +83,7 @@ module.exports = async (a) => {
   await a.wait(1.75); a.cue('steps'); await a.wait(.4); page.away = true;
   await a.wait(1.1);
   a.cue('unplug'); await a.wait(.13); await a.eval('f4real.unplug()'); await a.wait(1.5);
-  a.cue('toothpick'); a.f4('hole', 1.9); await a.wait(1.5 + 3.1);
+  a.cue('toothpick'); a.f4('hole', 1.9); await a.wait(2.1 + 2.7);
   a.f4('full', 1.6); await a.wait(.5); a.cue('plug'); await a.wait(1.0); await a.eval('f4real.plug()'); await a.wait(1.5);
   a.cue('away'); await a.wait(1.9);
   // ---- 7. The installation: the window at the left, and the F4 beside it ----

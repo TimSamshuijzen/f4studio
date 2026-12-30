@@ -6,7 +6,7 @@
 'use strict';
 const SIZE = [1920, 1080];
 const CAMERA = { at: [11.5, 8, -1.5], az: -5, el: 60, dist: 430, width: 177, lens: 1.5, focus: [0, 13, 4] };
-const HOLE = [-.48, 10.6, 9.63];  // the toothpick stands almost straight up. It goes through the middle between the two keys: the room there is only 1 mm
+const HOLE = [0, 10.6, 9.63];  // the middle of the hole, as in trace.wgsl. The toothpick goes straight down in it, between the two keys: the room there is only 1 mm
 
 // A smooth line through [time, value], without waves (PCHIP).
 function line(points) {
@@ -27,14 +27,11 @@ const plugAt = (out, down) => ({ x: 1.2 * down, y: -4.15 * down, z: -out, turn: 
 const unplug = { out: line([[0, 0], [.08, .3], [.2, 3.8], [.38, 11.5], [.58, 16.4], [.74, 17.8], [.9, 17.7]]), down: line([[.24, 0], [.42, .3], [.6, .93], [.68, 1], [.9, 1]]) };
 const plug = { out: line([[0, 17.7], [.12, 17.9], [.36, 13.4], [.52, 8.4], [.66, 5], [.78, 1.6], [.84, 0], [1, 0]]), down: line([[0, 1], [.1, .97], [.3, .3], [.44, .02], [.5, 0]]) };
 
-// The toothpick. far: from outside the picture (1) to above the hole (0); slide: how far it must still go into the hole
-const toothpickAt = (far, slide, spin) => {
-  const lean = [.08 + .72 * far, 1, .2 * far], long = Math.hypot(...lean), deep = 3.9;
-  return { at: HOLE.map((x, j) => x - lean[j] * deep + lean[j] / long * slide + [122, 16, 30][j] * far), lean, spin };
-};
+// The toothpick. far: from outside the picture (1) to above the hole (0), where it stands straight up; slide: how far it must still go down
+const toothpickAt = (far, slide, spin) => ({ at: HOLE.map((x, j) => x + [122, 16, 30][j] * far + (j === 1 ? slide - 3 : 0)), lean: [.75 * far, 1, .2 * far], spin });
 const toothpick = {
-  far: line([[-.15, 1.15], [0, 1], [.22, .58], [.46, .19], [.66, .035], [.8, 0]]),
-  slide: line([[0, 40], [.5, 34], [.74, 25], [1.02, 6], [1.16, 2.0], [1.26, 1.75], [1.4, .02], [1.44, 0], [1.5, .04]]),
+  far: line([[-.15, 1.15], [0, 1], [.24, .58], [.5, .19], [.72, .035], [.9, 0]]),
+  slide: line([[0, 40], [.5, 32], [.9, 24.5], [1.2, 23.5], [1.62, 4], [1.76, 1.9], [1.86, 1.75], [2, .02], [2.04, 0], [2.1, .04]]),
   spin: line([[0, 1.4], [1.1, 0]]),
 };
 const away = {
@@ -43,14 +40,14 @@ const away = {
   spin: line([[.3, 0], [1, .8]]),
 };
 
-const seconds = { unplug: .9, toothpick: 1.5, plug: 1, away: .9 };
+const seconds = { unplug: .9, toothpick: 2.1, plug: 1, away: .9 };
 const place = {
   unplug: (t) => plugAt(unplug.out(t), unplug.down(t)),
   toothpick: (t) => toothpickAt(toothpick.far(t), toothpick.slide(t), toothpick.spin(t)),
   plug: (t) => plugAt(plug.out(t), plug.down(t)),
   away: (t) => toothpickAt(away.far(t), away.slide(t), away.spin(t)),
 };
-const heard = { unplug: { pull: .14, table: .64 }, toothpick: { plate: 1.14, click: 1.38 }, plug: { table: .06, click: .83 }, away: { click: .09 } };  // for the sound: seconds after the start of the move
+const heard = { unplug: { pull: .14, table: .64 }, toothpick: { plate: 1.74, click: 1.98 }, plug: { table: .06, click: .83 }, away: { click: .09 } };  // for the sound: seconds after the start of the move
 
 // Where a place is in the picture, in pixels.
 const norm = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l); }, sub = (a, b) => a.map((x, j) => x - b[j]), dot = (a, b) => a.reduce((s, x, j) => s + x * b[j], 0);
