@@ -1799,31 +1799,37 @@ const char loudness[] = "22334543223343322212233344555443321";  // of each bar: 
 
 bool on[128];  // the notes that ring
 
-void stop_from(int lowest) {
-  for (int note = lowest; note < 128; note++) {
-    if (on[note]) f4_note_off(note);
-    on[note] = false;
-  }
+void stop(int note) {
+  if (on[note]) f4_note_off(note);
+  on[note] = false;
 }
 
+void stop_from(int lowest) { for (int note = lowest; note < 128; note++) stop(note); }
+
 void play(int note, int velocity) {
-  if (on[note]) f4_note_off(note);
   f4_note_on(note, velocity + f4_random(5));
   on[note] = true;
 }
 
 // Each bar has 16 steps.
+int note_at(int bar, int step) { return bar < 32 ? chords[bar]["01234234"[step % 8] - '0'] : runs[bar - 32][step]; }
+
+// A key must come up before you can strike it again. Some instruments miss the new note when it comes at once.
+void before_step(int bar, int step) {
+  if (bar < 34) stop(note_at(bar, step));
+  else if (step == 0) stop_from(0);
+}
+
 void play_step(int bar, int step) {
   int velocity = 46 + 6 * (loudness[bar] - '0');
   if (step == 0) stop_from(0);  // all notes of a bar ring until the next bar
 
   if (bar < 32) {
-    int note = "01234234"[step % 8] - '0';
-    velocity += note == 4 ? 7 : note == 0 ? 4 : -3;  // the highest note sings
-    play(chords[bar][note], step < 8 ? velocity : velocity - 4);
+    velocity += step % 8 == 0 ? 4 : step % 8 == 4 || step % 8 == 7 ? 7 : -3;  // the highest note sings
+    play(note_at(bar, step), step < 8 ? velocity : velocity - 4);
   } else if (bar < 34) {
     if (bar == 33 && step >= 12) stop_from(48);  // the last four notes do not ring
-    play(runs[bar - 32][step], velocity);
+    play(note_at(bar, step), velocity);
   } else if (step == 0) {
     for (int note = 0; note < 5; note++) play(last[note], velocity + 2 * note);
   } else if (step == 12) stop_from(0);
@@ -1842,7 +1848,8 @@ void loop(void) {
     else stop_from(0);
   }
 
-  if (playing && f4_ms() >= next) {
+  if (playing && f4_ms() + 30 == next) before_step(step / 16, step % 16);
+  if (playing && f4_ms() == next) {
     play_step(step / 16, step % 16);
     int slower = step - 33 * 16;  // from bar 34
     next += 215 + (slower > 15 ? 90 : slower > 0 ? 6 * slower : 0);  // ms

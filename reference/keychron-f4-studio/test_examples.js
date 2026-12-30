@@ -171,6 +171,17 @@ class F4 {
   listen(f4.press(2, 3.5));
   check('the key stops it, and all notes', [left > 3, [...ringing], f4.lights[2][0]], [true, [], 0xFF0000]);
   check('each note stops before it starts again', wrong, []);
+  // An instrument that looks at its notes once in a few ms must see that a key came up before it goes down again.
+  listen(f4.press(2, 3.5).slice(1));
+  const stopped = {}, times = new Set();
+  for (let ms = 0; ms < 122560; ms++) {
+    for (const message of play(1)) {
+      if (!isOn(message)) stopped[noteOf(message)] = ms;
+      else if (noteOf(message) in stopped) times.add(ms - stopped[noteOf(message)]);
+    }
+  }
+  check('at least 30 ms before', Math.min(...times), 30);
+  listen(f4.press(2, 3.5));
   check('nothing plays on', play(5000), []);
   finish();
 })();

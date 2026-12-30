@@ -53,12 +53,12 @@ test(75, {}, async (c) => {
   ok('own code in the editor', (await c.eval('code')).startsWith('x// My program'), await c.eval('code'));
   await isEmpty('it is not stored');
   await c.eval("$('source').blur()");
+  // The status can still be that of the program before it, so wait for the line that it prints.
+  const prints = (line) => c.until(`$('output').textContent.trim().endsWith('${line}')`, 10000).catch(() => {});
   await c.eval(`load(${JSON.stringify(own)}, 'own')`);
-  await c.running();
-  await c.sleep(100);
+  await prints('kept 0');
   await c.eval('run()');
-  await c.running();
-  await c.sleep(100);
+  await prints('kept 5');
   ok('the numbers of f4_save() stay when it runs again', /kept 5$/.test(await c.text('output')), await c.text('output'));
   await isEmpty('nothing of a loaded program is stored');
   await c.click('.card:nth-child(2)');
