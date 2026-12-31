@@ -59,6 +59,14 @@ class F4 {
   check('Win+H', f4.press(2, 3.5), ['8 11', '0']);
   check('Enter', f4.press(3, 3.5), ['0 40', '0']);
   check('nothing at 1.6 mm', f4.press(3, 1.6), []);
+  // A sensor is not exact when its key is up, so the first 0.3 mm counts as 0.
+  f4 = new F4(programs['My program']);
+  const light = (mm) => { f4.run(100, [mm, 0, 0, 0]); return f4.lights[0][1]; };
+  check('a light is on while its key is down, and not at the top', [0.5, 0.29, 0.5, 0.2, 3.5, 0].map((mm) => light(mm) > 0), [true, true, true, false, true, false]);
+  check('nor when the F4 starts with a key at 0.29 mm', light(0.29), 0);
+  const noise = new Set();
+  for (let ms = 0; ms < 100; ms++) noise.add(light(ms % 2 ? 0.31 : 0.29) > 0);
+  check('it does not flicker there', [...noise], [false, true]);
   f4 = new F4(programs['Copy and paste']);
   check('Ctrl+Z, X, C and V', [0, 1, 2, 3].map((key) => f4.press(key, 3.5)), [29, 27, 6, 25].map((code) => [`1 ${code}`, '0']));
   f4.sent = [];

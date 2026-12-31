@@ -797,7 +797,7 @@ enum { BACK_LEFT, BACK_RIGHT, FRONT_LEFT, FRONT_RIGHT };  // the names of the ke
 #define F4_KEYS 4
 #define F4_FULL_TRAVEL 3.5f                // mm, from the top to the bottom
 
-float f4_travel(int key);                  // how deep the key is now, in mm: 0 to 3.5
+float f4_travel(int key);                  // how deep the key is now, in mm: 0 to 3.5. Less than 0.3 counts as 0
 bool f4_down(int key);                     // the key is down: from 1.7 mm, until it comes back above 1.5 mm
 bool f4_pushed(int key, float mm);         // true once, when the key goes deeper than mm
 bool f4_released(int key, float mm);       // true once, when the key comes back above mm
@@ -902,6 +902,7 @@ int FROM_HOST(load)(int slot);
 // ---- The keys ----
 
 #define STILL 0.03f  // mm: a smaller change is noise of the sensor
+#define REST 0.3f    // mm: less counts as 0, because a sensor is not exact when its key is up
 
 static uint32_t now;
 static float travel[F4_KEYS], before[F4_KEYS];  // in this call of loop(), and in the one before
@@ -917,6 +918,7 @@ bool f4_released(int key, float mm) { return is_key(key) && before[key] >= mm &&
 static void take_travel(int key, float mm) {
   mm = fminf(fmaxf(mm, 0), F4_FULL_TRAVEL);
   before[key] = travel[key];
+  if (mm < (travel[key] > 0 ? REST - STILL : REST)) mm = 0;
   if (fabsf(mm - travel[key]) >= STILL || mm == 0 || mm == F4_FULL_TRAVEL) travel[key] = mm;
   if (travel[key] >= 1.7f) down[key] = true;
   if (travel[key] < 1.5f) down[key] = false;
