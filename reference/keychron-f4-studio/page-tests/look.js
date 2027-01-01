@@ -45,7 +45,7 @@ const parts = {
         now.tooWide <= 0 && now.header === 50 && now.free > 0 && now.rowFits && (mobile || now.tooHigh <= 0) && (width < 1366 || now.column <= 0);
       ok(`${width} x ${height}: fits`, good, now);
       const cards = await c.eval(names);
-      ok('  eleven cards, and their names fit in two lines', cards.length === 11 && cards.every(([, , fits]) => fits), cards);
+      ok('  twelve cards, and their names fit in two lines', cards.length === 12 && cards.every(([, , fits]) => fits), cards);
       if (width >= 1366) {
         const gallery = await c.eval("[$('examples').scrollWidth, $('examples').clientWidth]");
         ok('  all cards in view', gallery[0] <= gallery[1], [gallery, cards[0][1]]);

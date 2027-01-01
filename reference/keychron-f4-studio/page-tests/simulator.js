@@ -132,6 +132,16 @@ test(95, {}, async (c) => {
   ok('a new start: 0 again, as on the F4', (await c.eval("$('midi-value').value + $('midi-slider').value")) === '00' && !(await off()));
   await c.click('#stop');
   ok('stopped: off', await off());
+  // the same in the example: F sharp is for the front left key, in cyan
+  await c.eval("cards.find((card) => card.textContent === 'MIDI lights').click()");
+  await started();
+  const lightOfKey = () => c.eval("['--c', '--l'].map((name) => keys[2].key.style.getPropertyValue(name)).join()");
+  await c.mouse('mousePressed', note.x + note.width / 2, note.y + 4);
+  await c.sleep(150);
+  const bright = await lightOfKey();
+  await c.mouse('mouseReleased', note.x + note.width / 2, note.y + 4);
+  await c.sleep(1500);
+  ok('MIDI lights: a note lights its key, and the light fades out', /^#00ffff,0\.8/.test(bright) && /,0$/.test(await lightOfKey()), [bright, await lightOfKey()]);
 
   // examples
 

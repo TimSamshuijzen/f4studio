@@ -163,6 +163,28 @@ class F4 {
   f4.run(3000, NONE);
   check('and goes away', [f4.sent.at(-1), f4.sent.filter((one) => one.startsWith('midi 128')).length], ['midi 176 1 0', 2]);
 
+  // ---- The lights: C, C# and D are for the first key, and so on ----
+  f4 = new F4(programs['MIDI lights']);
+  const levelsNow = () => f4.lights.map(([, level]) => level);
+  f4.run(100, NONE);
+  check('dark at first', levelsNow(), [0, 0, 0, 0]);
+  for (const note of [48, 64, 79]) f4.program.midi(0x90, note, 127);
+  f4.run(3000, NONE);
+  check('the chord of C: three keys, as long as it plays', f4.lights.slice(0, 3), [[0xFF0000, 255], [0x00FF00, 255], [0x007FFF, 255]]);
+  check('the fourth stays dark', levelsNow()[3], 0);
+  f4.program.midi(0x90, 71, 1);
+  f4.run(1, NONE);
+  check('a soft note: less light', levelsNow()[3], 53);
+  for (const note of [48, 64, 79, 71]) f4.program.midi(0x80, note, 0);
+  f4.run(200, NONE);
+  check('after the notes, the lights fade', levelsNow()[0] > 80 && levelsNow()[0] < 110, true);
+  f4.run(1300, NONE);
+  check('and go out', levelsNow(), [0, 0, 0, 0]);
+  f4.program.midi(0xB0, 20, 42);
+  f4.program.midi(0x90, 60, 100);
+  f4.run(1, NONE);
+  check('control 20 changes the colours: C is now green, and not red', [f4.lights[0][0] >> 8 & 255, f4.lights[0][0] >> 16 < 10], [255, true]);
+
   // ---- The song: 35 bars of 16 steps, 122.56 s with the slow end and a short silence ----
   f4 = new F4(programs['MIDI song']);
   f4.run(5000, NONE);
