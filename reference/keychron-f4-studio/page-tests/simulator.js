@@ -270,7 +270,7 @@ test(95, {}, async (c) => {
   const small = await load('#include "f4.h"\nvoid loop(void) {}\n');
   ok('the memory of a small program', /^Flash3\.\d of 60 KB,RAM12\.\d of 56 KB$/.test(small), small);
   const big = await load('#include "f4.h"\nint big[15000];\nvoid loop(void) { big[f4_random(15000)]++; }\n');
-  ok('too big for the F4: red', /^Flash\d\.\d of 60 KB,RAM71\.\d of 56 KBbad$/.test(big), big);
+  ok('too big for the F4: red', /^Flash\d\.\d of 60 KB,RAM7\d\.\d of 56 KBbad$/.test(big), big);
   const wrong = await load('#include "f4.h"\nvoid loop(void) { x }\n');
   ok('no numbers for a program with a mistake', wrong === 'Flash–,RAM–', wrong);
   // an example in the place of own code

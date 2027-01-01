@@ -1,6 +1,8 @@
 Changes for the program loader: the firmware uses only the first 32 KB of the RAM, two functions get another name because
 the loader comes before them, and the keypad has another name, so that the page knows that it can run programs.
 MIDI has the packet size of high-speed USB, and the one of full speed when the F4 is on an old hub: USB allows no other.
+The sensors are measured eight times in each scan, and programs get the average of 1 ms, without rounding.
+A key that goes up slowly does not get a wrong zero point.
 
 --- a/lib/chibios-contrib/os/common/startup/ARMCMx/compilers/GCC/ld/AT32F405xB.ld
 +++ b/lib/chibios-contrib/os/common/startup/ARMCMx/compilers/GCC/ld/AT32F405xB.ld
@@ -71,3 +73,123 @@ MIDI has the packet size of high-speed USB, and the one of full speed when the F
  #endif // PRODUCT
  
  #ifndef PRODUCT_ID
+--- a/keyboards/keychron/f4_he_8k/sensors.c
++++ b/keyboards/keychron/f4_he_8k/sensors.c
+@@ -19,8 +19,12 @@
+ matrix_row_t changed_matrix[MATRIX_ROWS];
+ matrix_row_t virtual_matrix[MATRIX_ROWS];
+ 
+-static adcsample_t samples[KEY_COUNT];
++#define ROUNDS 8      // measurements of each sensor in one scan
++#define NOISE 2.0f    // of the average of 1 ms, up and down
++
++static adcsample_t samples[ROUNDS][KEY_COUNT];
+ static uint16_t    smoothed[KEY_COUNT];
++static uint32_t    sums[KEY_COUNT], scans;  // since a program got the depth
+ 
+ // The order is row 0 column 0, row 0 column 1, row 1 column 0, row 1 column 1.
+ static const pin_t sensor_pins[KEY_COUNT] = {B0, A3, A5, A4};
+@@ -28,16 +32,26 @@
+ static const ADCConversionGroup sensor_group = {
+     .circular     = false,
+     .num_channels = KEY_COUNT,
+-    .spt2         = ADC_SPT2_CSPT_AN8(ADC_SAMPLE_239P5) | ADC_SPT2_CSPT_AN3(ADC_SAMPLE_239P5) | ADC_SPT2_CSPT_AN5(ADC_SAMPLE_239P5) | ADC_SPT2_CSPT_AN4(ADC_SAMPLE_239P5),
++    .spt2         = ADC_SPT2_CSPT_AN8(ADC_SAMPLE_71P5) | ADC_SPT2_CSPT_AN3(ADC_SAMPLE_71P5) | ADC_SPT2_CSPT_AN5(ADC_SAMPLE_71P5) | ADC_SPT2_CSPT_AN4(ADC_SAMPLE_71P5),
+     .osq3         = ADC_OSQ3_OSN1_N(ADC_CHANNEL_IN8) | ADC_OSQ3_OSN2_N(ADC_CHANNEL_IN3) | ADC_OSQ3_OSN3_N(ADC_CHANNEL_IN5) | ADC_OSQ3_OSN4_N(ADC_CHANNEL_IN4),
+ };
+ 
+ static void read_sensors(void) {
+-    adcConvert(&ADCD1, &sensor_group, samples, 1);
++    adcConvert(&ADCD1, &sensor_group, samples[0], ROUNDS);
++    if (scans == 20) {  // no program asks
++        memset(sums, 0, sizeof(sums));
++        scans = 0;
++    }
++    scans++;
+ 
+     // Same as the original: small changes are smoothed, large changes are used at once.
+     for (uint8_t i = 0; i < KEY_COUNT; i++) {
+-        int16_t change = samples[i] - smoothed[i];
++        uint32_t sum = 0;
++        for (uint8_t round = 0; round < ROUNDS; round++) {
++            sum += samples[round][i];
++        }
++        sums[i] += sum;
++        int16_t change = sum / ROUNDS - smoothed[i];
+         if (abs(change) <= 8) {
+             change >>= 4;
+         } else if (abs(change) <= 45) {
+@@ -45,6 +59,22 @@
+         }
+         smoothed[i] += change;
+     }
++}
++
++// How deep each key is, in mm, for a program: from the average of all measurements since the last time, about 40. Keychron's
++// own travel has steps of 1/60 mm, and ignores small changes. This one follows the key smoothly, and when the key turns
++// back, only after a change that is larger than the noise.
++void sensors_get_travels(float travels[KEY_COUNT]) {
++    static float values[KEY_COUNT];
++    for (uint8_t i = 0; i < KEY_COUNT; i++) {
++        if (scans) {
++            float average = (float)sums[i] / (scans * ROUNDS);
++            values[i]     = MIN(MAX(values[i], average - NOISE), average + NOISE);
++            sums[i]       = 0;
++        }
++        travels[i] = analog_matrix_exact_travel(i / MATRIX_COLS, i % MATRIX_COLS, values[i]);
++    }
++    scans = 0;
+ }
+ 
+ void matrix_init_custom(void) {
+@@ -66,8 +96,7 @@
+     memcpy(previous, raw_matrix, sizeof(previous));
+     memcpy(virtual_matrix, matrix, sizeof(virtual_matrix));
+ 
+-    // The original also waits 80 us in each scan. The strength of the smoothing depends on it.
+-    wait_us(80);
++    // This takes 100 us. The original waits 80 us and measures once. The strength of the smoothing depends on that time.
+     read_sensors();
+ 
+     for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
+--- a/keyboards/keychron/common/analog_matrix/analog_matrix.h
++++ b/keyboards/keychron/common/analog_matrix/analog_matrix.h
+@@ -120,6 +120,7 @@
+ void analog_matrix_set_maxs(uint16_t *max);
+ 
+ uint8_t      analog_matrix_get_travel(uint8_t row, uint8_t col);
++float        analog_matrix_exact_travel(uint8_t row, uint8_t col, float value);
+ uint8_t      analog_matrix_get_key_mode(uint8_t row, uint8_t col);
+ bool         analog_matrix_get_key_state(uint8_t row, uint8_t col);
+ bool         analog_matrix_calibrating(void);
+--- a/keyboards/keychron/common/analog_matrix/analog_matrix.c
++++ b/keyboards/keychron/common/analog_matrix/analog_matrix.c
+@@ -162,6 +162,18 @@
+     return travel & 0xFF;
+ }
+ 
++// The same in mm, and not rounded
++float analog_matrix_exact_travel(uint8_t row, uint8_t col, float value) {
++    const calibrated_value_t *p_calib = &calib_values[row][col];
++
++    float x = value - p_calib->zero_travel + REF_ZERO_TRAVEL;
++
++    if (x >= REF_ZERO_TRAVEL) return 0;
++    if (value <= p_calib->full_travel) return FULL_TRAVEL_UNIT / 10.0f;
++
++    return (TRAVEL_POLYNOMIAL(x) - TRAVEL_POLYNOMIAL(REF_ZERO_TRAVEL)) * scale_factor[row][col] / 10.0f;
++}
++
+ void update_key_config(uint8_t row, uint8_t col) {
+     analog_key_t *           p_key;
+     analog_key_config_t *    p_key_cfg;
+--- a/keyboards/keychron/f4_he_8k/config.h
++++ b/keyboards/keychron/f4_he_8k/config.h
+@@ -11,6 +11,7 @@
+ #define REF_FULL_TRAVEL 1833
+ #define ZERO_TRAVEL_DEAD_ZONE 3
+ #define BOTTOM_JITTER 40
++#define CAL_SAMPL_CNT 200 // measurements without a rise, 33 ms: then a key is up. With 8, a key that only slowed down got a wrong zero point
+ 
+ /* Sensor value to travel in mm. */
+ #define TRAVEL_POLYNOMIAL(x) (336.60135f + (x) * (-0.72355896f + (x) * (6.2665215e-4f + (x) * (-2.7028344e-7f + (x) * (5.8046352e-11f + (x) * -4.9766298e-15f)))))

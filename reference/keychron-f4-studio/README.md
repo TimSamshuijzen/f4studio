@@ -143,6 +143,18 @@ A mistake in a program cannot harm the firmware. The program runs in the unprivi
 
 Any program on the computer that can use the raw HID connection can also send a program to the F4, in the same way as VIA can change the key layout.
 
+### The depth of the keys
+
+Keychron's own code rounds the depth of a key to steps of 1/60 mm, and ignores small changes. That is enough for keys, but not for programs. So the firmware keeps that way for its own keys, and has a second one for programs:
+
+- `sensors.c` measures each sensor eight times in each scan, in place of once. This takes 100 µs, and Keychron's code takes 117 µs for one measurement and a pause.
+- Each millisecond, a program gets the average of all measurements since the last one, about 40, without rounding.
+- When a key turns back, the depth changes only after 2 steps of the converter: 0.02 mm at the top and 0.003 mm at the bottom. So a key that is held still gives a steady depth.
+
+The firmware calibrates a key by itself when it goes to the bottom and up again. Keychron's code took a key as up after 8 measurements without a rise, which is about 1 ms. A key that only slowed down on its way up could get a wrong zero point. Now it takes 200 measurements, 33 ms (`CAL_SAMPL_CNT`). It can still go wrong when a key goes to the bottom, and is then held very still at less than about 1.6 mm. After two normal presses, or when you plug in the F4 again, the zero point is right again.
+
+These changes are in `loader/loader.patch`. The page ignores the first 0.3 mm of each key (`REST` in `f4_runtime.c`).
+
 ### MIDI
 
 For music programs on the computer, the F4 is also a USB MIDI instrument. The loader sends the messages of a program itself, not through QMK:
@@ -155,7 +167,7 @@ For music programs on the computer, the F4 is also a USB MIDI instrument. The lo
 - Without a program, or with a program of before this, the loader reads the messages and forgets them. A program tells in `news` at its start that it has room for them (`F4_HEARS_MIDI`).
 - The packets are 512 bytes with high-speed USB, and 64 bytes when the F4 is on an old hub. USB allows no other sizes.
 
-The page can see in the answer to `F4_STATUS` what a firmware can do with MIDI: nothing (0), send (1), or send and receive (2). Older programs run on this firmware too, and new programs run on an older firmware, but then the messages do not arrive. The page tells the user so, and **Firmware** can then update the F4.
+The page can see in the answer to `F4_STATUS` which Studio firmware an F4 has: without MIDI (0), one that sends MIDI (1), one that also receives it (2), or one that also measures the depth finer (3). Older programs run on this firmware too, and new programs run on an older firmware, but then some MIDI messages do not arrive, or the steps of the depth are larger. The page tells the user that the firmware is older, and **Firmware** can then update the F4.
 
 A script on the computer can use this too. In Windows, `to-f4.ps1` gives a MIDI control a value, and the program on the F4 reads it with `f4_control_in()`:
 
@@ -172,7 +184,7 @@ The files in `loader/`:
 | `f4_loader.c` | The commands of the page, the kept program, the numbers, and the connection with QMK. |
 | `f4_sandbox.c` | Runs a function of the program without rights, and always comes back. |
 | `f4_link.h` | The memory that a program and the firmware share. |
-| `loader.patch` | Small changes in the firmware: 32 KB of RAM, two functions with another name, the USB name, and the size of the MIDI packets. |
+| `loader.patch` | Small changes in the firmware: 32 KB of RAM, two functions with another name, the USB name, the size of the MIDI packets, and the finer depth of the keys. |
 | `test_main.c` | Runs the loader in an emulator: only for `test_loader.js`. |
 
 ## Install the firmware from the page
@@ -222,12 +234,12 @@ The test sends all examples and a program with 60,000 characters of calculations
 
 ## Results
 
-| | GCC 14.2 | Clang in WebAssembly | with the program loader | and that sends MIDI | and that receives MIDI |
-|---|---|---|---|---|---|
-| Firmware size | 76,196 bytes | 87,776 bytes | 93,104 bytes | 96,140 bytes | 96,368 bytes |
-| RAM for data | 9,664 bytes | 9,204 bytes | 11,388 bytes | 15,416 bytes | 15,416 bytes |
-| Deepest stack in an interrupt | 104 bytes | 88 bytes | 88 bytes | not measured | not measured |
-| Deepest stack in the main loop | 644 bytes | 600 bytes | 600 bytes | not measured | not measured |
+| | GCC 14.2 | Clang in WebAssembly | with the program loader | and that sends MIDI | and that receives MIDI | and with finer depth |
+|---|---|---|---|---|---|---|
+| Firmware size | 76,196 bytes | 87,776 bytes | 93,104 bytes | 96,140 bytes | 96,368 bytes | 97,716 bytes |
+| RAM for data | 9,664 bytes | 9,204 bytes | 11,388 bytes | 15,416 bytes | 15,416 bytes | 17,048 bytes |
+| Deepest stack in an interrupt | 104 bytes | 88 bytes | 88 bytes | not measured | not measured | not measured |
+| Deepest stack in the main loop | 644 bytes | 600 bytes | 600 bytes | not measured | not measured | not measured |
 
 The stack numbers follow direct calls only, not calls through function pointers.
 
@@ -244,9 +256,11 @@ The build with the program loader was also flashed, and read back without differ
 
 The build that sends MIDI, 96,140 bytes, was flashed and read back without differences too. Windows 11 shows it as the MIDI device Keychron F4 Studio, and all other parts are still there. A program that sent 1000 messages a second for 6 seconds lost none. Stop during a chord ended the notes, and after 3 seconds without a listener, no old messages came. The example MIDI pads played with soft and hard presses, and no note stayed on. It also works in a music program.
 
-The build that also receives MIDI, 96,368 bytes, was flashed and read back without differences. This is the one that the page installs. A program that sent back everything that it received got 5000 messages at 1000 a second, and 4000 messages that Windows sent in 0.18 seconds: all came back, in the right order. One message there and back takes 1 to 1.5 ms. Without a program, the computer does not wait. A program of before this still ran, and so did a program that was kept before. `to-f4.ps1` changed the lights of `claude_code.c`. The example MIDI lights followed the notes, the chords and control 20 of a script in Windows.
+The build that also receives MIDI, 96,368 bytes, was flashed and read back without differences. A program that sent back everything that it received got 5000 messages at 1000 a second, and 4000 messages that Windows sent in 0.18 seconds: all came back, in the right order. One message there and back takes 1 to 1.5 ms. Without a program, the computer does not wait. A program of before this still ran, and so did a program that was kept before. `to-f4.ps1` changed the lights of `claude_code.c`. The example MIDI lights followed the notes, the chords and control 20 of a script in Windows.
 
-Not tested: macOS, Linux, an old USB hub, lights that follow a music program, and installing this build with the page on a real F4.
+The build with finer depth, 97,716 bytes, was flashed and read back without differences. This is the one that the page installs. A press of 0.65 seconds gave 588 different depths, most of them 0.004 mm apart. Before, a slow press gave about 85, in a simulation with the same code. At rest, the depth of the four keys changed by 0.002 mm at most, and not at all when a key was held still halfway. MIDI, a program of before this, and the kept program work as before. The zero points of all four keys were right after presses with slow releases. In a first build without the change in the calibration, one key got a wrong one.
+
+Not tested: macOS, Linux, an old USB hub, lights that follow a music program, other F4 keypads, and installing this build with the page on a real F4.
 
 ## Good to know
 

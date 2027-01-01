@@ -140,7 +140,7 @@ flash_error_t flashWaitErase(BaseFlash *flash) { return FLASH_NO_ERROR; }
 msg_t eflStart(EFlashDriver *driver, const EFlashConfig *config) { flash_open = true; return HAL_RET_SUCCESS; }
 void  eflStop(EFlashDriver *driver) { flash_open = false; }
 
-uint8_t  analog_matrix_get_travel(uint8_t row, uint8_t col) { return travels[row * 2 + col]; }
+void     sensors_get_travels(float mm[4]) { for (int key = 0; key < 4; key++) mm[key] = travels[key] / 60.0f; }
 uint32_t timer_read32(void) { return now; }
 uint32_t timer_elapsed32(uint32_t last) { return now - last; }
 uint8_t  rgb_matrix_is_enabled(void) { return lights_on; }

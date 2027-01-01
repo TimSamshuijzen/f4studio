@@ -936,7 +936,6 @@ int FROM_HOST(load)(int slot);
 
 // ---- The keys ----
 
-#define STILL 0.03f  // mm: a smaller change is noise of the sensor
 #define REST 0.3f    // mm: less counts as 0, because a sensor is not exact when its key is up
 
 static uint32_t now;
@@ -953,8 +952,7 @@ bool f4_released(int key, float mm) { return is_key(key) && before[key] >= mm &&
 static void take_travel(int key, float mm) {
   mm = fminf(fmaxf(mm, 0), F4_FULL_TRAVEL);
   before[key] = travel[key];
-  if (mm < (travel[key] > 0 ? REST - STILL : REST)) mm = 0;
-  if (fabsf(mm - travel[key]) >= STILL || mm == 0 || mm == F4_FULL_TRAVEL) travel[key] = mm;
+  travel[key] = mm < (travel[key] > 0 ? REST - 0.03f : REST) ? 0 : mm;  // when it counts, a little less counts too
   if (travel[key] >= 1.7f) down[key] = true;
   if (travel[key] < 1.5f) down[key] = false;
 }
@@ -3577,7 +3575,7 @@ let f4 = null;             // the connection
 let f4Other = null;        // or an F4 with other firmware, which cannot run programs
 let f4State = STOPPED;
 let f4Keeps = false;       // a program starts when the F4 is plugged in
-let f4Midi = 2;            // what its firmware can do with MIDI: 0 nothing (the first Studio firmware), 1 send, 2 also receive
+let f4Level = 3;           // its Studio firmware. 0: the first one, 1: also sends MIDI, 2: also receives it, 3: also measures the depth finer
 let f4Busy = false;        // a program is on its way to the F4
 let f4Work = Promise.resolve();
 let f4Answer = () => {};   // gets the next message from the F4
@@ -3612,7 +3610,7 @@ const F4_NOTES = {
   keychron: 'Works with Keychron Launcher. To run programs, first install the Studio firmware.',
   other: 'This F4 has other firmware. To run programs, first install the Studio firmware.',
   studio: 'Has the Studio firmware. To use Keychron Launcher again, click Firmware.',
-  old: 'Has an older Studio firmware, without all MIDI functions. To update it, click Firmware.',
+  old: 'Has an older Studio firmware, with fewer functions. To update it, click Firmware.',
 };
 
 // With other firmware, an F4 cannot run programs. Then the first thing to do is Firmware, so that is the white button.
@@ -3626,7 +3624,7 @@ function showF4Buttons() {
 
 function showF4(text, kind = '') {
   const firmware = firmwareOfF4();
-  const old = firmware === 'studio' && f4Midi < 2;
+  const old = firmware === 'studio' && f4Level < 3;
   showF4Buttons();
   $('f4-status').textContent = text;
   $('f4-status').className = `status ${kind}`;
@@ -3675,7 +3673,7 @@ function followF4(status) {
   const before = f4State;
   f4State = status[3];
   f4Keeps = Boolean(status[4]);
-  f4Midi = status[7];
+  f4Level = status[7];
   if (before === RUNNING && f4State === CRASHED) print(`F4: the program stopped: ${explainCrash(status)}.`, 'error');
   if (before === RUNNING && f4State === HANGS) print('F4: the program stopped: setup() or loop() does not return.', 'error');
   if (!f4Busy) showF4(['Ready', 'Running', 'Stopped', 'Stopped'][f4State], ['ready', 'on', 'bad', 'bad'][f4State]);
@@ -3788,8 +3786,8 @@ async function runOnF4(keep) {
     if (answer[2] === 2) print('The program runs, but the F4 could not keep it.', 'error');
     else if (keep) print('Kept on the F4: the program starts each time you plug in the F4. To skip it once, hold the front right key while you plug in the F4.', 'info');
     else print('Runs on the F4, until you stop it or unplug the F4.', 'info');
-    if (f4Midi < 1 && SENDS_MIDI.test(code)) print('This program sends MIDI, but the firmware on your F4 is from before MIDI. To update it, click Firmware.', 'warning');
-    if (f4Midi < 2 && HEARS_MIDI.test(code)) print('This program receives MIDI, but the firmware on your F4 is too old for that. To update it, click Firmware.', 'warning');
+    if (f4Level < 1 && SENDS_MIDI.test(code)) print('This program sends MIDI, but the firmware on your F4 is from before MIDI. To update it, click Firmware.', 'warning');
+    if (f4Level < 2 && HEARS_MIDI.test(code)) print('This program receives MIDI, but the firmware on your F4 is too old for that. To update it, click Firmware.', 'warning');
   } catch (error) {
     print(`F4: ${error.message}.`, 'error');
   } finally {
@@ -3913,7 +3911,7 @@ class Bootloader {
 }
 
 // The page builds the firmware from its source. It must be exactly the firmware that was tested on a real F4.
-const FIRMWARE = '79d4009bd64310e6b8b7e5f5b7c5d24dd3aa77d9ed6c9b2d8e60c610c935e25b';  // SHA-256
+const FIRMWARE = '4a78b7374d359489ec8643a4178ac045831c953cf61f2807a59b478fd5cd44bf';  // SHA-256
 
 async function buildFirmware(show) {
   const response = await fetch('firmware/source.tar.gz');

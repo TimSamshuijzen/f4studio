@@ -356,7 +356,7 @@ const MISTAKES = [  // name, program, state, bits that CFSR must have, address
 
   async function midi() {
     const notes = async (...lines) => oneByOne((await Promise.all(lines)).flat()).filter((line) => line.startsWith('midi')).map((line) => line.slice(5));
-    check('the page can see that this firmware has MIDI, both ways', (await emulator.state())[7], 2);
+    check('the page can see that this firmware is the newest', (await emulator.state())[7], 3);
     // Key 0 holds a chord with a pedal, key 1 is a note, key 2 crashes, key 3 sends more than fits.
     const music = await make(`#include <f4.h>
       void loop(void) {

@@ -22,7 +22,7 @@
 
 enum { F4_STATUS = 1, F4_BEGIN, F4_DATA, F4_START, F4_STOP, F4_FORGET, F4_TEXT };
 #define F4_VERSION 1
-#define F4_HAS_MIDI 2  // the first Studio firmware answers 0 in that place, and the one that can only send MIDI answers 1
+#define F4_LEVEL 3  // 0: the first Studio firmware, 1: also sends MIDI, 2: also receives it, 3: also measures the depth finer
 
 // ---- Flash. The firmware is below KEPT, and QMK keeps its settings in the last 6 KB. ----
 
@@ -307,10 +307,13 @@ static void start(uint32_t size) {
     run(program->start);
 }
 
-static float travel_of(uint8_t key) {
-    uint8_t travel = analog_matrix_get_travel(key / MATRIX_COLS, key % MATRIX_COLS);
-    if (travel >= BOTTOM_DEAD_ZONE * TRAVEL_SCALE) return FULL_TRAVEL_UNIT / 10.0f;  // the sensors stop a little earlier
-    return travel / (10.0f * TRAVEL_SCALE);
+void sensors_get_travels(float travels[4]);  // in sensors.c
+
+static void measure(float travels[4]) {
+    sensors_get_travels(travels);
+    for (int key = 0; key < 4; key++) {
+        if (travels[key] >= BOTTOM_DEAD_ZONE / 10.0f) travels[key] = FULL_TRAVEL_UNIT / 10.0f;  // the sensors stop a little earlier
+    }
 }
 
 // ---- What QMK calls ----
@@ -324,7 +327,9 @@ void housekeeping_task_user(void) {  // all the time
     if (!ready && timer_read32() > 1000) {  // just plugged in
         ready    = true;
         has_kept = check_kept();
-        if (state == STOPPED && has_kept && travel_of(3) < 1) {
+        float travels[4];
+        measure(travels);
+        if (state == STOPPED && has_kept && travels[3] < 1) {
             memcpy(program, kept_program, kept->size);
             start(kept->size);
         }
@@ -333,7 +338,7 @@ void housekeeping_task_user(void) {  // all the time
     if (now - step_time > 20) step_time = now - 20;  // the F4 was busy: that time does not count for the program
     while (state == RUNNING && step_time != now && timer_elapsed32(now) < 20) {
         step_time++;
-        for (int key = 0; key < 4; key++) program->travel[key] = travel_of(key);
+        measure(program->travel);
         hear_midi();
         run(program->step);
     }
@@ -366,7 +371,7 @@ bool via_command_kb(uint8_t src, uint8_t *data, uint8_t length) {
             data[4] = has_kept;
             data[5] = text_count > 0;
             data[6] = text_lost;
-            data[7] = F4_HAS_MIDI;
+            data[7] = F4_LEVEL;
             memcpy(&data[8], &f4_crash_cause, 4);
             memcpy(&data[12], &f4_crash_address, 4);
             text_lost = false;
