@@ -296,7 +296,7 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         await c.sleep(1200);
         await go('f4-stop');
         await status('Ready');
-        // MIDI, and then the same on a Studio firmware of before MIDI: its answer has 0 in byte 7
+        // MIDI, and then the same on older Studio firmwares. Byte 7 of the answer: 0 is no MIDI, 1 is only sending it
         const MUSIC = 'if (f4_pushed(FRONT_LEFT, 2)) f4_note_on(60, 100); if (f4_released(FRONT_LEFT, 1.5)) f4_note_off(60);';
         await program(MUSIC);
         await go();
@@ -304,8 +304,28 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         await press(2);
         const notes = log.filter((x) => x.startsWith('midi')).join();
         ok('MIDI: a note goes to the computer', notes === 'midi 09903c64,midi 08803c00' && !(await c.text('output')).includes('before MIDI'), [notes, await c.text('output')]);
-        await c.eval("window.answerNow = mock.answer; mock.answer = (hex) => answerNow(hex.startsWith('f401') ? hex.slice(0, 14) + '00' + hex.slice(16) : hex); mock.unplug(); mock.plug()");
-        await status('Running');
+        const HEARS = 'int status, data1, data2; while (f4_midi_in(&status, &data1, &data2)) f4_print("%d %d %d", status, data1, data2);';
+        await program(HEARS);
+        await go();
+        await output('Runs on the F4');
+        await tell('N', [2, 9, 0x90, 60, 100, 11, 0xb0, 20, 2]);
+        await output('F4: 144 60 100');
+        await output('F4: 176 20 2');
+        ok('MIDI from the computer reaches the program, without a warning', !(await c.text('output')).includes('too old'), await c.text('output'));
+        const older = async (midi) => {
+          await c.eval(`window.answerNow ??= mock.answer; mock.answer = (hex) => answerNow(hex.startsWith('f401') ? hex.slice(0, 14) + '0${midi}' + hex.slice(16) : hex); mock.unplug(); mock.plug()`);
+          await status('Running');
+        };
+        await older(1);
+        ok('a firmware that can only send MIDI: the page tells about the update', (await panel()).includes('Has an older Studio firmware'), await panel());
+        await go();
+        await output('too old for that');
+        await program(MUSIC);
+        await go();
+        await output('Runs on the F4');
+        await c.sleep(300);
+        ok('but not for a program that only sends it', !/too old|before MIDI/.test(await c.text('output')), await c.text('output'));
+        await older(0);
         ok('an older Studio firmware: programs still run, and it tells about the update', /\| true \| Has an older Studio firmware.*click Firmware/.test(await panel()) && (await shown()) === 'Run on F4,Keep on F4,Stop' && (await next()) === 'Run on F4', [await panel(), await shown(), await next()]);
         await go();
         await output('from before MIDI');
@@ -315,8 +335,8 @@ const MOCK = `${fs.readFileSync(`${__dirname}/hid.js`, 'utf8')} mock.granted = $
         ok('only a program with MIDI gets that message', !(await c.text('output')).includes('before MIDI'), await c.text('output'));
         await c.click('#f4-firmware');
         await c.until("$('firmware').open");
-        const older = await c.eval("['has-keychron', 'has-studio'].map((id) => $(id).textContent).join() + ['firmware-to-keychron', 'firmware-to-studio'].map((id) => $(id).disabled)");
-        ok('and the Firmware window can update it', older === ',An older one is on your F4 nowfalse,false', older);
+        const shownOld = await c.eval("['has-keychron', 'has-studio'].map((id) => $(id).textContent).join() + ['firmware-to-keychron', 'firmware-to-studio'].map((id) => $(id).disabled)");
+        ok('and the Firmware window can update it', shownOld === ',An older one is on your F4 nowfalse,false', shownOld);
         await c.shot('older.png');
         await c.click('#firmware-choice [data-close]');
         await c.eval('mock.answer = answerNow; mock.unplug(); mock.plug()');

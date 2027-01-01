@@ -131,6 +131,16 @@ class F4 {
   check('other messages', await midi('f4_midi(0xC2, 5, 9); f4_midi(0xD0, 300, 9); f4_midi(0xAF, -4, 9); f4_midi(0xF8, 7, 9); f4_midi(0xFF, 0, 0);'), ['194 5 0', '208 127 0', '175 0 9', '248 0 0', '255 0 0']);
   check('nothing that is not for a channel', await midi('f4_midi(0xF0, 1, 2); f4_midi(0xF7, 1, 2); f4_midi(0x7F, 1, 2); f4_midi(256, 1, 2); f4_midi(-1, 1, 2);'), []);
   check('at most 64 in one loop()', (await midi('for (int i = 0; i < 100; i++) f4_midi(0x90, i, 1);', 3)).length, 3 * 64);
+
+  f4 = new F4((await compile('#include "f4.h"\nvoid loop(void) { int a, b, c, n = 0; while (f4_midi_in(&a, &b, &c)) n++; if (n) f4_midi(0x90, n, f4_note_in(60)); f4_midi(0xB0, f4_control_in(7), f4_note_in(-1) + f4_note_in(128) + f4_control_in(-1) + f4_control_in(128)); }')).made);
+  f4.program.midi(0x92, 60, 99);
+  f4.program.midi(0xB0, 7, 12);
+  f4.run(2, [0, 0, 0, 0]);
+  check('messages from the computer: read once, and a note and a control stay', f4.sent, ['midi 144 2 99', 'midi 176 12 0', 'midi 176 12 0']);
+  f4.sent = [];
+  for (let i = 0; i < 99; i++) f4.program.midi(0x80, 60, 0);
+  f4.run(1, [0, 0, 0, 0]);
+  check('at most 64 of them in one loop()', f4.sent[0], 'midi 144 64 0');
   f4 = new F4(programs['MIDI pads']);
   f4.run(10, NONE);
   const strike = (key, speed) => {  // a short press, all the way down

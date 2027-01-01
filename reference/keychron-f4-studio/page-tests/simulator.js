@@ -16,6 +16,12 @@ void loop(void) {
   if (f4_released(0, 2)) f4_midi(0x82, 61, 0);
 }
 `;
+const HEARS = `#include "f4.h"
+void loop(void) {
+  int status, data1, data2;
+  while (f4_midi_in(&status, &data1, &data2)) f4_print("%d %d %d (%d)", status, data1, data2, f4_note_in(66) + f4_note_in(65) + f4_note_in(67));
+}
+`;
 
 test(95, {}, async (c) => {
   // The page says Running when it sends the program to its worker. On a busy computer, the worker starts later: when it
@@ -73,6 +79,59 @@ test(95, {}, async (c) => {
   await c.key('keyUp', 'q', 'KeyQ', 81);
   await c.sleep(250);
   ok('the note stops, the control goes back', JSON.stringify(await list()) === '["Note C♯4, 90, channel 3","Bend0.50","Control 740"]', await list());
+
+  // MIDI from the computer: the small piano and the control
+  const off = () => c.eval("$('midi-in').disabled");
+  ok('a program that does not receive MIDI: off', await off());
+  await c.eval(`load(${JSON.stringify(HEARS)}, 'x')`);
+  await started();
+  const said = async () => {
+    await c.sleep(150);
+    return c.eval("[...document.querySelectorAll('#output li')].map((line) => line.textContent).slice(1).join()");
+  };
+  ok('a program that receives MIDI: on', !(await off()));
+  const note = await c.box('#midi-notes [data-note="66"]');
+  await c.mouse('mousePressed', note.x + note.width / 2, note.y + 4);
+  ok('a note starts', (await said()) === '144 66 100 (100)', await said());
+  ok('its key is lit', (await c.eval("[...document.querySelectorAll('#midi-notes .on')].map((key) => key.dataset.note).join()")) === '66');
+  await c.shot('midi-in.png');
+  await c.mouse('mouseReleased', note.x + note.width / 2, note.y + 90);
+  ok('and stops', (await said()) === '144 66 100 (100),128 66 0 (0)', await said());
+  await c.eval('clearOutput(); print("x")');
+  await c.mouse('mousePressed', note.x + note.width / 2, note.y + 15);
+  await c.mouse('mouseReleased', note.x + note.width / 2, note.y + 15);
+  await c.sleep(150);
+  ok('a very short click is a note too', /^144 6[57] 100 \(100\),128 6[57] 0 \(0\)$/.test(await said()), await said());
+  await c.eval('clearOutput(); print("x")');
+  const slider = await c.box('#midi-slider');
+  await c.mouse('mousePressed', slider.x + slider.width / 2, slider.y + slider.height / 2);
+  await c.mouse('mouseReleased', slider.x + slider.width / 2, slider.y + slider.height / 2);
+  const middle = Number(await c.eval("$('midi-value').value"));
+  ok('the slider', middle > 55 && middle < 72 && (await said()) === `176 20 ${middle} (0)`, [middle, await said()]);
+  ok('after a click it does not keep the focus', !(await c.eval("document.activeElement.matches('input')")));
+  await c.eval('clearOutput(); print("x")');
+  const write = async (id, text) => {
+    await c.eval(`$('${id}').focus(); $('${id}').select()`);
+    for (const letter of text) await c.tap(letter, `Digit${letter}`, letter.charCodeAt(0), letter);
+  };
+  await write('midi-value', '2');
+  ok('a value from the keyboard', (await said()) === '176 20 2 (0)' && (await c.eval("$('midi-slider').value")) === '2', await said());
+  await c.key('keyDown', 's', 'KeyS', 83, 0, 's');
+  await c.sleep(200);
+  ok('Q W A S still press the keys', (await c.eval('target[3]')) === 3.5, await c.eval('target'));
+  await c.key('keyUp', 's', 'KeyS', 83);
+  await write('midi-value', '200');
+  await c.enter();
+  ok('no value above 127', (await c.eval("$('midi-value').value")) === '20' && !(await said()).includes('200'), [await c.eval("$('midi-value').value"), await said()]);
+  await write('midi-number', '7');
+  ok('another control has its own value', (await c.eval("$('midi-value').value + $('midi-slider').value")) === '00');
+  await write('midi-number', '20');
+  ok('and the first one still has it', (await c.eval("$('midi-value').value + $('midi-slider').value")) === '2020');
+  await c.click('#run');
+  await started();
+  ok('a new start: 0 again, as on the F4', (await c.eval("$('midi-value').value + $('midi-slider').value")) === '00' && !(await off()));
+  await c.click('#stop');
+  ok('stopped: off', await off());
 
   // examples
 
@@ -199,9 +258,9 @@ test(95, {}, async (c) => {
     return memory();
   };
   const small = await load('#include "f4.h"\nvoid loop(void) {}\n');
-  ok('the memory of a small program', /^Flash3\.\d of 60 KB,RAM11\.\d of 56 KB$/.test(small), small);
+  ok('the memory of a small program', /^Flash3\.\d of 60 KB,RAM12\.\d of 56 KB$/.test(small), small);
   const big = await load('#include "f4.h"\nint big[15000];\nvoid loop(void) { big[f4_random(15000)]++; }\n');
-  ok('too big for the F4: red', /^Flash\d\.\d of 60 KB,RAM70\.\d of 56 KBbad$/.test(big), big);
+  ok('too big for the F4: red', /^Flash\d\.\d of 60 KB,RAM71\.\d of 56 KBbad$/.test(big), big);
   const wrong = await load('#include "f4.h"\nvoid loop(void) { x }\n');
   ok('no numbers for a program with a mistake', wrong === 'Flash–,RAM–', wrong);
   // an example in the place of own code

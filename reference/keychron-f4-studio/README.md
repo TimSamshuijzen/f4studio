@@ -24,6 +24,8 @@ The compiler is LLVM 23.1.5 (Clang, `ld.lld` and `wasm-ld`) as one WebAssembly p
 | `test_examples.js` | Compiles the examples of the page, for the simulator and for the F4, and tries most of them in the simulator. |
 | `test_loader.js` | Runs the program loader in an emulator, without the F4. |
 | `page-tests/` | Tests the page itself in Chrome: see [Test the page](#test-the-page). |
+| `to-f4.ps1` | Sends a MIDI control from Windows to the program on the F4: see [MIDI](#midi). |
+| `claude_code.c` | A program for the F4 that shows with its lights what Claude Code does. |
 | `video/` | Makes the video of F4 Studio: see [The video](#the-video). |
 | `page.js` | For `test_examples.js`, `test_loader.js` and `build_firmware.js`: takes the text blocks and the compiler worker out of the page. |
 
@@ -56,13 +58,13 @@ This runs all tests, two at a time, and takes about four minutes. You can also r
 
 | Test | What it checks |
 |---|---|
-| `simulator.js` | The keys of the simulator, the editor, and programs that go wrong. |
+| `simulator.js` | The keys of the simulator, MIDI to the program, the editor, and programs that go wrong. |
 | `piano.js` | You hear the MIDI of the simulator: the right notes, the bend, a steady rhythm while the page is busy, and silence after the program. |
 | `start.js` | What the page starts with, and that it stores no code and no idea in the browser. |
 | `vibe.js` | The gallery, About, VIBE, a file that you drop on the page, and Copy in Output. It also checks that the flow chart in About has the same steps as the Firmware window, and that its words and drawings fit in their boxes. |
 | `video.js` | The button Video and its window: the video plays, stops when the window closes, and fits in the page. |
 | `vibe_answers.js` | Five programs that an AI wrote with the prompt of VIBE (`answers/`). |
-| `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `run`: also MIDI, and an F4 with a Studio firmware of before MIDI. `enter`: the Enter key of the F4 must not press a button of the page again. |
+| `f4.js run`, `wrong`, `keep`, `enter` | Run on F4 and Keep on F4, with the real program loader in an emulator. `run`: also MIDI in both directions, and an F4 with an older Studio firmware. `enter`: the Enter key of the F4 must not press a button of the page again. |
 | `unplug.js` | The F4 is unplugged between a question of the page and the answer, also while a program is on its way. |
 | `firmware.js install`, `wrong`, `again`, `look` | The Firmware window, with a made-up bootloader that is as strict as the real one, and a made-up window for saving a file. `look` also checks the drawing of the reset button. |
 | `buttons.js` | No button moves or changes its size, in 19 states and at 8 sizes of the window. The bar in Run on F4 and Keep on F4 fits, and so does the text in Your F4. |
@@ -148,10 +150,20 @@ For music programs on the computer, the F4 is also a USB MIDI instrument. The lo
 - A program can send at most 64 messages in one `loop()`. They go to the computer at once, 15 in a packet.
 - When no program on the computer listens, the computer takes no packets. The loader then forgets the messages that wait, so that they do not come much later. It never waits for the computer.
 - The loader remembers which notes are on. When a program stops, crashes or is replaced, it ends these notes, and resets the controls of the channels that were used. It does the same when the computer starts to listen again.
-- What the computer sends to the F4 over MIDI is read, and not used.
+- The loader also reads what the computer sends, and gives a program at most 64 of these messages before each `loop()`. More than that waits in the two USB buffers of 512 bytes. When these are full, the computer waits, so no message is lost.
+- QMK does not read these messages any more. Its own queue has room for only 192 bytes, and loses the rest.
+- Without a program, or with a program of before this, the loader reads the messages and forgets them. A program tells in `news` at its start that it has room for them (`F4_HEARS_MIDI`).
 - The packets are 512 bytes with high-speed USB, and 64 bytes when the F4 is on an old hub. USB allows no other sizes.
 
-The page can see in the answer to `F4_STATUS` if a firmware has MIDI. Programs of before MIDI run on this firmware too, and programs with MIDI run on a firmware of before it, but then nothing arrives at the computer. The page tells the user so, and **Firmware** can then update the F4.
+The page can see in the answer to `F4_STATUS` what a firmware can do with MIDI: nothing (0), send (1), or send and receive (2). Older programs run on this firmware too, and new programs run on an older firmware, but then the messages do not arrive. The page tells the user so, and **Firmware** can then update the F4.
+
+A script on the computer can use this too. In Windows, `to-f4.ps1` gives a MIDI control a value, and the program on the F4 reads it with `f4_control_in()`:
+
+```powershell
+.\to-f4.ps1 20 2
+```
+
+With the program `claude_code.c` on the F4, control 20 tells what Claude Code does: 1 is that it works, 2 that it waits for you, and 3 that it is ready. Nothing in this repository makes Claude Code send that.
 
 The files in `loader/`:
 
@@ -206,16 +218,16 @@ node build_firmware.js $P/firmware-test 4 $P/platform-test
 node test_loader.js qemu-system-arm $P/firmware-test/f4.elf
 ```
 
-The test sends all examples and a program with 60,000 characters of calculations to the emulator, and compares what they do with the simulator. It also runs 26 programs with mistakes, and tests the transfer, the kept program, the numbers, and that no MIDI note stays on. The four parts can run at the same time: add `same`, `mistakes`, `keep` or `midi` to the command. The loader, the start-up code and the interrupt code are the real ones. The keys, the USB connection, the lights and the flash are not.
+The test sends all examples and a program with 60,000 characters of calculations to the emulator, and compares what they do with the simulator. It also runs 26 programs with mistakes, and tests the transfer, the kept program, the numbers, that no MIDI note stays on, and that MIDI from the computer arrives. The four parts can run at the same time: add `same`, `mistakes`, `keep` or `midi` to the command. The loader, the start-up code and the interrupt code are the real ones. The keys, the USB connection, the lights and the flash are not.
 
 ## Results
 
-| | GCC 14.2 | Clang in WebAssembly | with the program loader | and with MIDI |
-|---|---|---|---|---|
-| Firmware size | 76,196 bytes | 87,776 bytes | 93,104 bytes | 96,140 bytes |
-| RAM for data | 9,664 bytes | 9,204 bytes | 11,388 bytes | 15,416 bytes |
-| Deepest stack in an interrupt | 104 bytes | 88 bytes | 88 bytes | not measured |
-| Deepest stack in the main loop | 644 bytes | 600 bytes | 600 bytes | not measured |
+| | GCC 14.2 | Clang in WebAssembly | with the program loader | and that sends MIDI | and that receives MIDI |
+|---|---|---|---|---|---|
+| Firmware size | 76,196 bytes | 87,776 bytes | 93,104 bytes | 96,140 bytes | 96,368 bytes |
+| RAM for data | 9,664 bytes | 9,204 bytes | 11,388 bytes | 15,416 bytes | 15,416 bytes |
+| Deepest stack in an interrupt | 104 bytes | 88 bytes | 88 bytes | not measured | not measured |
+| Deepest stack in the main loop | 644 bytes | 600 bytes | 600 bytes | not measured | not measured |
 
 The stack numbers follow direct calls only, not calls through function pointers.
 
@@ -230,7 +242,11 @@ The build without the program loader was flashed to the keypad and read back wit
 
 The build with the program loader was also flashed, and read back without differences. Programs run on the real chip: 9,592 bytes arrive in about 60 ms, and ten programs with mistakes were all stopped, as in the emulator. A first build had a fault that all Clang builds before it had too (see "Good to know"): sometimes a `float` changed when an interrupt came. The build of 93,104 bytes has the correction. On the real chip, it gave the right 62,679 characters of calculations in three of three runs. All four keys, the lights, and running and keeping a program from the page work.
 
-The build with MIDI, 96,140 bytes, was flashed and read back without differences too. This is the one that the page installs. Windows 11 shows it as the MIDI device Keychron F4 Studio, and all other parts are still there. A program that sent 1000 messages a second for 6 seconds lost none. Stop during a chord ended the notes, and after 3 seconds without a listener, no old messages came. The example MIDI pads played with soft and hard presses, and no note stayed on. It also works in a music program. Not tested: macOS, Linux, an old USB hub, and installing this build with the page on a real F4.
+The build that sends MIDI, 96,140 bytes, was flashed and read back without differences too. Windows 11 shows it as the MIDI device Keychron F4 Studio, and all other parts are still there. A program that sent 1000 messages a second for 6 seconds lost none. Stop during a chord ended the notes, and after 3 seconds without a listener, no old messages came. The example MIDI pads played with soft and hard presses, and no note stayed on. It also works in a music program.
+
+The build that also receives MIDI, 96,368 bytes, was flashed and read back without differences. This is the one that the page installs. A program that sent back everything that it received got 5000 messages at 1000 a second, and 4000 messages that Windows sent in 0.18 seconds: all came back, in the right order. One message there and back takes 1 to 1.5 ms. Without a program, the computer does not wait. A program of before this still ran, and so did a program that was kept before. `to-f4.ps1` changed the lights of `claude_code.c`.
+
+Not tested: macOS, Linux, an old USB hub, lights that follow a music program, and installing this build with the page on a real F4.
 
 ## Good to know
 

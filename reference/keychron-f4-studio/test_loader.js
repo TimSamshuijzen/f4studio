@@ -39,7 +39,7 @@ class Emulator {
       rest = lines.pop();
       for (const line of lines) {
         if (line === 'done' || line === 'ready') { this.finished(this.lines); this.lines = []; }
-        else if (/^(keys|media|mouse|midi|light|answer|clear|erase|normal|interrupts|via)\b/.test(line)) this.lines.push(line);
+        else if (/^(keys|media|mouse|midi|light|answer|clear|erase|normal|interrupts|via|waiting)\b/.test(line)) this.lines.push(line);
         else this.bad.push(line);
       }
     };
@@ -356,7 +356,7 @@ const MISTAKES = [  // name, program, state, bits that CFSR must have, address
 
   async function midi() {
     const notes = async (...lines) => oneByOne((await Promise.all(lines)).flat()).filter((line) => line.startsWith('midi')).map((line) => line.slice(5));
-    check('the page can see that this firmware has MIDI', (await emulator.state())[7], 1);
+    check('the page can see that this firmware has MIDI, both ways', (await emulator.state())[7], 2);
     // Key 0 holds a chord with a pedal, key 1 is a note, key 2 crashes, key 3 sends more than fits.
     const music = await make(`#include <f4.h>
       void loop(void) {
@@ -403,6 +403,57 @@ const MISTAKES = [  // name, program, state, bits that CFSR must have, address
     await emulator.ask(STOP);
     const rest = await notes(emulator.pass(200));
     check('too much: it still runs, and all 60 notes end', [(await emulator.state())[3], rest.filter((note) => note.startsWith('0885')).length, rest.length], [0, 60, 60]);
+
+    // From the computer to the F4. The program sends all that it hears back, and shows note 60 and control 20 with its lights.
+    const computer = async (...messages) => word([...Buffer.from((await emulator.send('N', [messages.length, ...messages.flat()]))[0].slice(8), 'hex'), 0, 0], 0);
+    const hex = (messages) => messages.map((message) => Buffer.from(message).toString('hex'));
+    const lights = async () => (await emulator.send('L')).slice(0, 2).map((line) => parseInt(line.slice(8, 10), 16));  // red, of two keys
+    const echo = await make(`#include <f4.h>
+      void loop(void) {
+        int status, data1, data2;
+        while (f4_midi_in(&status, &data1, &data2)) f4_midi(status, data1, data2);
+        f4_light(0, RED, f4_note_in(60) / 127.0f);
+        f4_light(1, RED, f4_control_in(20) / 127.0f);
+      }`);
+    const allKinds = [[9, 0x90, 60, 127], [0xB, 0xB3, 20, 127], [8, 0x81, 61, 0], [0xA, 0xA0, 1, 2], [0xC, 0xC5, 7, 0], [0xD, 0xDF, 99, 0], [0xE, 0xE0, 0, 64], [0xF, 0xF8, 0, 0]];
+    await computer(...allKinds);
+    await emulator.pass(1);
+    await emulator.start(echo);
+    check('what came before the program is gone', [await notes(emulator.pass(5)), await lights()], [[], [0, 0]]);
+    await computer(...allKinds);
+    check('a program hears all kinds of messages, in the next ms', await notes(emulator.pass(1)), hex(allKinds));
+    check('a note and a control stay as they are', [await notes(emulator.pass(1000)), await lights()], [[], [255, 255]]);
+    await computer([9, 0x90, 60, 0]); await emulator.pass(1);
+    check('a note with velocity 0 is off', await lights(), [0, 255]);
+    await computer([9, 0x95, 60, 127], [9, 0x90, 62, 1]); await emulator.pass(1);
+    const played = await lights();
+    await computer([8, 0x85, 60, 64]); await emulator.pass(1);
+    check('on another channel too', [played, await lights()], [[255, 255], [0, 255]]);
+    await computer([9, 0x90, 60, 127]); await emulator.pass(1);
+    await computer([0xB, 0xB0, 123, 0]); await emulator.pass(1);
+    check('all notes off', await lights(), [0, 255]);
+    await emulator.pass(100);
+    await computer([4, 0xF0, 0x7E, 1], [4, 2, 0x90, 60], [7, 3, 4, 0xF7], [3, 0xF2, 1, 2], [0, 0, 0, 0], [9, 0x90, 0xFF, 0x80]);
+    check('nothing that is not for a channel, and no wrong numbers', await notes(emulator.pass(5)), ['09907f00']);
+    const many = Array.from({ length: 250 }, (_, index) => [9, 0x90 | index % 16, index % 128, 1 + index % 127]);
+    check('much at once: all of it arrives, in the right order, and what does not fit waits', [await computer(...many), await notes(emulator.pass(1)), await computer(), (await notes(emulator.pass(40))).length], [1000, hex(many.slice(0, 15)), 1000 - 64 * 4, 235]);
+    await emulator.ask(STOP);
+    await computer(...many);
+    await emulator.pass(200);
+    check('without a program, the computer does not wait', await computer(), 0);
+
+    // A program of before this: it says that it hears nothing, and the firmware must not write in its memory.
+    const older = Uint8Array.from(await make(`#include <f4.h>
+      #include "f4_link.h"
+      extern f4_link_t f4_link;
+      void loop(void) { if (f4_ms() == 50) f4_print("%d %d", f4_link.midi_in_count, f4_link.midi_in[0][0]); }`));
+    const NEWS = 4 * 4 + 4 * 4 + 4 + 16 * 4 + 4 * 4;  // the place of news in f4_link_t
+    check('a program says that it hears MIDI', word(older, NEWS), 32);
+    older[NEWS] = 0;
+    await emulator.start(older);
+    await computer(...allKinds);
+    await emulator.pass(100);
+    check('a program that does not say so is left alone', [await emulator.text(), await computer(), (await emulator.state())[3]], ['0 0\n', 0, RUNNING]);
 
     // The example MIDI song, a little more than once, and then the key stops it.
     const { text } = examples.find(({ name }) => name === 'MIDI song');

@@ -9,9 +9,11 @@
 //   M and 2 bytes    that many milliseconds go by        P               unplugs the F4 and plugs it in again
 //   L                the lights                          K               does the normal key layout work?
 //   D and 1 byte     1: no program on the computer listens to MIDI, 0: one does
+//   N, a byte n and 4 n bytes   n MIDI messages from the computer. The answer: how many bytes still wait in the USB buffers
 
 #include QMK_KEYBOARD_H
 #include "f4_link.h"
+#include "qmk_midi.h"
 #include "usb_endpoints.h"
 #include "usb_main.h"
 #include "via.h"
@@ -168,6 +170,22 @@ bool usb_endpoint_in_send(usb_endpoint_in_t *endpoint, const uint8_t *data, size
     take_packet();
     return true;
 }
+
+// The other way: two buffers of 512 bytes, as on the F4. When they are full, the computer waits.
+usb_endpoint_out_t usb_endpoints_out[USB_ENDPOINT_OUT_COUNT];
+MidiDevice         midi_device;
+static uint8_t     arrived[1024];
+static uint32_t    arrived_size;
+static bool        qmk_reads_midi = true;
+void midi_device_set_pre_input_process_func(MidiDevice *device, midi_no_byte_func_t function) { qmk_reads_midi = function; }
+bool usb_endpoint_out_receive(usb_endpoint_out_t *endpoint, uint8_t *data, size_t size, sysinterval_t timeout) {
+    if (endpoint != &usb_endpoints_out[USB_ENDPOINT_OUT_MIDI] || size != 4 || timeout != TIME_IMMEDIATE || qmk_reads_midi) put("BAD receive ", &size, 4);
+    if (!arrived_size) return false;
+    memcpy(data, arrived, size);
+    arrived_size -= size;
+    memmove(arrived, arrived + size, arrived_size);
+    return true;
+}
 void __early_init(void) {}
 void __late_init(void) {}
 
@@ -210,6 +228,7 @@ int main(void) {
     port_enable();
     EFLD1.vmt = &methods;
     USBD2.state = USB_ACTIVE;
+    keyboard_post_init_user();
     if (*(volatile uint32_t *)0x1000FFF0 != 0xF4F4F4F4) memset((void *)0x10000000, 0x5A, 0xF800);  // the flash starts with something else in it
     *(volatile uint32_t *)0x1000FFF0 = 0xF4F4F4F4;                                                  // but not after a P
     for (uint32_t *place = (uint32_t *)0x20007000; place < (uint32_t *)F4_MEMORY; place++) *place = 0xABCDABCD;
@@ -232,6 +251,15 @@ int main(void) {
                 break;
             case 'T': get(travels, 4); break;
             case 'D': get(&deaf, 1); take_packet(); break;
+            case 'N': {
+                uint8_t count;
+                get(&count, 1);
+                if (arrived_size + count * 4 > sizeof arrived) put("BAD too much MIDI", NULL, 0);
+                get(arrived + arrived_size, count * 4);
+                arrived_size += count * 4;
+                put("waiting ", &arrived_size, 2);
+                break;
+            }
             case 'L': rgb_matrix_indicators_user(); break;
             case 'K': put("normal keys ", (const uint8_t[]){pre_process_record_user(0, NULL)}, 1); break;
             case 'I': put("interrupts ", (const void *)&interrupts, 4); break;

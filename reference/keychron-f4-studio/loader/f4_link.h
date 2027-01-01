@@ -11,7 +11,7 @@
 #define F4_PROGRAM_SIZE (F4_MEMORY_SIZE - F4_STACK_SIZE)
 #define F4_MAGIC 0x31503446         // "F4P1". The 1 is the version of this file
 
-enum { F4_NEW_KEYS = 1, F4_NEW_MEDIA = 2, F4_NEW_MOUSE = 4, F4_NEW_SAVED = 8, F4_NEW_MIDI = 16 };
+enum { F4_NEW_KEYS = 1, F4_NEW_MEDIA = 2, F4_NEW_MOUSE = 4, F4_NEW_SAVED = 8, F4_NEW_MIDI = 16, F4_HEARS_MIDI = 32 };
 #define F4_MIDI 64                  // MIDI messages in one step
 
 typedef struct {
@@ -36,6 +36,9 @@ typedef struct {
   // Programs of before MIDI do not have this: look at it only with F4_NEW_MIDI
   uint8_t midi_count;
   uint8_t midi[F4_MIDI][3];         // the messages: status, data 1 and data 2
+  // The same from the computer. Older programs do not have this: write it only when F4_HEARS_MIDI is in news at the start
+  uint8_t midi_in_count;
+  uint8_t midi_in[F4_MIDI][3];
 } f4_link_t;
 
 #endif

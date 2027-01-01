@@ -14,6 +14,7 @@
 #include "analog_matrix.h"
 #include "f4_link.h"
 #include "f4_sandbox.h"
+#include "qmk_midi.h"
 #include "raw_hid.h"
 #include "usb_endpoints.h"
 #include "usb_main.h"
@@ -21,7 +22,7 @@
 
 enum { F4_STATUS = 1, F4_BEGIN, F4_DATA, F4_START, F4_STOP, F4_FORGET, F4_TEXT };
 #define F4_VERSION 1
-#define F4_HAS_MIDI 1  // the first Studio firmware answers 0 in that place
+#define F4_HAS_MIDI 2  // the first Studio firmware answers 0 in that place, and the one that can only send MIDI answers 1
 
 // ---- Flash. The firmware is below KEPT, and QMK keeps its settings in the last 6 KB. ----
 
@@ -160,7 +161,8 @@ static void write_numbers(void) {
 // ---- MIDI. The computer takes one packet at a time. When no program there listens, it takes none: then the F4 forgets
 // what waits. It remembers which notes are on at the computer, so that it can always stop them. ----
 
-extern usb_endpoint_in_t usb_endpoints_in[USB_ENDPOINT_IN_COUNT];  // of QMK
+extern usb_endpoint_in_t  usb_endpoints_in[USB_ENDPOINT_IN_COUNT];  // of QMK
+extern usb_endpoint_out_t usb_endpoints_out[USB_ENDPOINT_OUT_COUNT];
 
 #define MIDI_PACKET 15  // messages. Not 16: after a full packet of 64 bytes, USB needs an empty one
 #define MIDI_WAITING 256
@@ -223,6 +225,26 @@ static void send_midi(void) {
     if (size) usb_endpoint_in_send(endpoint, (const uint8_t *)packet, size * sizeof *packet, TIME_IMMEDIATE, false);
 }
 
+// Messages from the computer. What does not fit in this step stays in the USB buffers, and when those are full, the
+// computer waits. Without a program that hears them, they are read and forgotten, so that the computer never waits long.
+static bool hears_midi;
+
+static void hear_midi(void) {
+    midi_message_t message;
+    uint8_t        count = 0;
+    for (int i = 0; i < F4_MIDI && usb_endpoint_out_receive(&usb_endpoints_out[USB_ENDPOINT_OUT_MIDI], (uint8_t *)&message, sizeof message, TIME_IMMEDIATE); i++) {
+        if (message.status < 0x80 || (message.status >= 0xF0 && message.status < 0xF8)) continue;  // only for a channel, or the clock
+        if (!hears_midi) continue;
+        uint8_t *to = program->midi_in[count++];
+        to[0] = message.status;
+        to[1] = message.data1 & 127;
+        to[2] = message.data2 & 127;
+    }
+    if (hears_midi) program->midi_in_count = count;
+}
+
+void keyboard_post_init_user(void) { midi_device_set_pre_input_process_func(&midi_device, NULL); }  // QMK does not read them
+
 static void send_keys(uint8_t modifiers, const uint8_t keys[6]) {
     report_keyboard_t report = {.mods = modifiers};
     if (keys) memcpy(report.keys, keys, 6);
@@ -236,6 +258,7 @@ static void send_mouse(uint8_t buttons, int8_t right, int8_t down, int8_t scroll
 
 static void stop(uint8_t new_state) {
     if (state == RUNNING) {
+        hears_midi = false;
         send_keys(0, NULL);
         host_consumer_send(0);
         send_mouse(0, 0, 0, 0);
@@ -276,6 +299,7 @@ static void start(uint32_t size) {
     text_lost  = false;
 
     clear_keyboard();
+    hears_midi     = program->news & F4_HEARS_MIDI;
     lights_were_on = rgb_matrix_is_enabled();
     if (!lights_were_on) rgb_matrix_enable_noeeprom();
     state = RUNNING;
@@ -310,8 +334,10 @@ void housekeeping_task_user(void) {  // all the time
     while (state == RUNNING && step_time != now && timer_elapsed32(now) < 20) {
         step_time++;
         for (int key = 0; key < 4; key++) program->travel[key] = travel_of(key);
+        hear_midi();
         run(program->step);
     }
+    if (state != RUNNING) hear_midi();
     send_midi();
     if (numbers_new && timer_elapsed32(numbers_time) > 10000) write_numbers();  // the flash wears out by writing
 }
